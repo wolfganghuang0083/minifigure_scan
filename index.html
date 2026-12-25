@@ -269,6 +269,11 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   display:none; align-items:center; gap:8px; box-shadow:0 6px 24px rgba(0,0,0,.3);
 }
 .toast.on{display:flex}
+.toast.low{top:auto; bottom:calc(var(--tab-h) + var(--safe-b) + 12px)}   /* 手指剛按過最上面時，提示改放到下面，免得下一下按到它 */
+@media (max-width:639px){
+  .toast{right:68px; max-width:calc(100vw - 80px)}       /* 直式手機：讓出右上角的設定按鈕 */
+  #toastMsg{-webkit-line-clamp:4}
+}
 #toastMsg{min-width:0; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden}   /* 很長的名稱最多三行 */
 .toast button{all:unset; cursor:pointer; font-weight:700; color:#ffd84d; min-width:44px; min-height:44px; display:grid; place-items:center; white-space:nowrap; padding:0 6px; box-sizing:border-box}
 .toast button:focus-visible{outline:2px solid #ffd84d; border-radius:6px}
@@ -666,6 +671,8 @@ function guardTaps(ms) { tapGuard = tick() + (ms || 350); }
 document.addEventListener('click', e => { if (tick() < tapGuard) { e.preventDefault(); e.stopPropagation(); } }, true);
 
 let toastTimer = 0, toastMs = 4000, toastHover = false, toastAt = 0;
+let tapY = -1, tapAt = 0;
+document.addEventListener('pointerdown', e => { tapY = e.clientY; tapAt = tick(); }, true);
 function armToast() {
   const el = $('#toast');
   clearTimeout(toastTimer);
@@ -677,9 +684,12 @@ function toast(msg, actLabel, actFn, ms) {
   btn.hidden = !actLabel;
   btn.textContent = actLabel || '';
   // 提示剛跳出來的瞬間不收點擊：連點兩下的第二下不能剛好按到「復原」
-  btn.onclick = actLabel ? () => { if (tick() - toastAt < 350) return; toastHover = false; clearTimeout(toastTimer); el.classList.remove('on'); actFn(); } : null;
+  btn.onclick = actLabel ? () => { if (tick() - toastAt < 350) { btn.blur(); return; } toastHover = false; clearTimeout(toastTimer); el.classList.remove('on'); actFn(); } : null;
   toastAt = tick();
+  el.classList.remove('low');
   el.classList.add('on');
+  // 剛按過的地方就在提示底下時，把提示移到下面：再按一次同一個按鈕才不會變成按到「復原」
+  if (tapY >= 0 && tick() - tapAt < 1500 && tapY <= el.getBoundingClientRect().bottom + 16) el.classList.add('low');
   toastMs = ms || (actLabel ? 8000 : 4000);
   if (!toastHover && !el.contains(document.activeElement)) armToast();
 }
@@ -862,7 +872,7 @@ async function startCamera() {
     if (!settings.camera) { settings.camera = true; saveSettings(); }
   } catch (e) {
     if (stream) stream.getTracks().forEach(t => t.stop());
-    if (gen !== cam.gen) return;
+    if (gen !== cam.gen || document.hidden) return;      // 在背景被瀏覽器拒絕的不算數：不顯示錯誤，也不改設定
     cam.stream = null; video.srcObject = null;
     msg.textContent = camError(e); msg.hidden = false;
     setStage(current ? 'shot' : 'idle');
@@ -1343,17 +1353,22 @@ function exportSay(t) { const el = $('#exportMsg'); el.textContent = t; if (t) e
 async function doExport(kind) {
   if (!collection.length) { exportSay('收藏是空的，沒有東西可以匯出。'); return; }
   exportSay('');
-  let name, body, mime, extra = '';
+  let name, body, mime, extra = '', skipped = 0;
   if (kind === 'csv') { name = '收藏-' + dateStamp() + '.csv'; body = buildCsv(); mime = 'text/csv;charset=utf-8'; }
   else if (kind === 'xml') {
     const x = buildXml(); name = '收藏-' + dateStamp() + '.xml'; body = x.body; mime = 'application/xml';
     if (x.skipped === collection.length) { exportSay('收藏裡只有「其他」類型，BrickLink XML 沒有對應的代碼，沒有東西可以匯出。'); return; }
-    if (x.skipped) extra = '（' + x.skipped + ' 種「其他」類型沒有對應代碼，已略過）';
+    skipped = x.skipped;
+    if (skipped) extra = '（' + skipped + ' 種「其他」類型沒有對應代碼，已略過）';
   } else { name = '積木收藏備份-' + dateStamp() + '.json'; body = buildJson(); mime = 'application/json'; }
   const how = await saveFile(name, body, mime);
   if (how === 'cancelled') { exportSay('已取消，沒有匯出。'); return; }
   if (how === 'unsure') {                 // 不當成已備份，視窗留著讓使用者改用別的方法
-    exportSay('這個 App 的內建瀏覽器通常存不了檔案。沒有看到下載的話，請按「複製備份文字」，或改用 Chrome／Safari 開啟這個網頁。');
+    exportSay('這個 App 的內建瀏覽器通常存不了檔案。' +
+      (skipped ? '這份 XML 不含 ' + skipped + ' 種「其他」類型（沒有對應代碼）。' : '') +
+      '沒有看到下載的話，' + (kind === 'json'
+        ? '請按「複製備份文字」，貼到備忘錄保存。'
+        : '請先按「複製備份文字」，再用 Chrome／Safari 開啟這個網頁，按「貼上文字還原」後再匯出。'));
     return;
   }
   if (kind === 'json') markBackedUp();
@@ -1600,14 +1615,19 @@ document.addEventListener('drop', e => {
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
-    if (cam.stream || cam.starting) { cam.resume = stage.dataset.state === 'live' || cam.starting; cam.hiddenAt = Date.now(); stopCamera(); }
+    if (cam.stream) { cam.resume = stage.dataset.state === 'live' || cam.starting; cam.hiddenAt = Date.now(); stopCamera(); }
+    else if (cam.starting) { cam.resume = true; cam.hiddenAt = Date.now(); }     // 還在等使用者回答相機權限：不取消，回來後讓它照常完成
   } else if (cam.resume) {
     cam.resume = false;
     if (view !== 'scan' || current) return;
+    if (cam.starting) return;
     // 只離開一下才自動重開。離開久了 iPhone 會重新跳出相機權限詢問，沒有人按就跳出來很突兀，所以改成等使用者自己按
     const away = Date.now() - cam.hiddenAt;
     if (away >= 0 && away < 45000) startCamera();
-    else { setStage('idle'); const m = $('#camMsg'); m.textContent = '相機已關閉，按「開啟相機」繼續。'; m.hidden = false; }
+    else {
+      setStage('idle'); const m = $('#camMsg'); m.textContent = '相機已關閉，按「開啟相機」繼續。'; m.hidden = false;
+      focusIfLost('.stage-idle [data-act="cam-start"]');
+    }
   }
 });
 // 另一個分頁改了資料時，同步過來，避免互相覆蓋（iPhone 的主畫面版資料是獨立的，不在此列）
