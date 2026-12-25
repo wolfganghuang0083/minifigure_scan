@@ -269,12 +269,13 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   display:none; align-items:center; gap:8px; box-shadow:0 6px 24px rgba(0,0,0,.3);
 }
 .toast.on{display:flex}
-.toast.low{top:auto; bottom:calc(var(--tab-h) + var(--safe-b) + 12px)}   /* 手指剛按過最上面時，提示改放到下面，免得下一下按到它 */
-@media (max-width:639px){
-  .toast{right:68px; max-width:calc(100vw - 80px)}       /* 直式手機：讓出右上角的設定按鈕 */
-  #toastMsg{-webkit-line-clamp:4}
-}
 #toastMsg{min-width:0; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden}   /* 很長的名稱最多三行 */
+@media (max-width:639px){                                 /* 要放在上面那條規則之後才會生效 */
+  .toast{right:68px; max-width:calc(100vw - 80px)}       /* 直式手機：讓出右上角的設定按鈕 */
+  #toastMsg{-webkit-line-clamp:4}                         /* 變窄了，多給一行 */
+}
+/* 手指剛按過最上面時，提示改放到下面，免得下一下按到它；下面沒有設定按鈕要讓，用回完整寬度 */
+.toast.low{top:auto; bottom:calc(var(--tab-h) + var(--safe-b) + 12px); right:12px; max-width:min(520px, calc(100vw - 24px))}
 .toast button{all:unset; cursor:pointer; font-weight:700; color:#ffd84d; min-width:44px; min-height:44px; display:grid; place-items:center; white-space:nowrap; padding:0 6px; box-sizing:border-box}
 .toast button:focus-visible{outline:2px solid #ffd84d; border-radius:6px}
 .drop-on .stage{outline:3px dashed var(--accent); outline-offset:3px}
@@ -672,7 +673,8 @@ document.addEventListener('click', e => { if (tick() < tapGuard) { e.preventDefa
 
 let toastTimer = 0, toastMs = 4000, toastHover = false, toastAt = 0;
 let tapY = -1, tapAt = 0;
-document.addEventListener('pointerdown', e => { tapY = e.clientY; tapAt = tick(); }, true);
+// 視窗裡的點擊只更新時間，位置保留「打開視窗的那一下」：移除要先經過確認視窗，提示該避開的是原本按的地方
+document.addEventListener('pointerdown', e => { if (!(e.target.closest && e.target.closest('dialog'))) tapY = e.clientY; tapAt = tick(); }, true);
 function armToast() {
   const el = $('#toast');
   clearTimeout(toastTimer);
