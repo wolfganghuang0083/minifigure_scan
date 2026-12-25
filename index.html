@@ -20,7 +20,7 @@
   --good:#0b7a34; --warn:#8a5200; --low:#b3261e; --danger:#b3261e;
   --series-1:#257de0;
   --stage:#0e1014; --stage-ink:#f3f4f6;
-  --radius:14px; --tab-h:58px; --toast-lane:72px;
+  --radius:14px; --tab-h:58px;
   --safe-b: env(safe-area-inset-bottom, 0px);
 }
 @media (prefers-color-scheme: dark){
@@ -32,12 +32,11 @@
   }
 }
 *{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%; scroll-padding-bottom:calc(var(--tab-h) + var(--safe-b) + var(--toast-lane) + 16px)}
+html{-webkit-text-size-adjust:100%; scroll-padding-bottom:calc(var(--tab-h) + var(--safe-b) + 16px)}
 body{
   margin:0; background:var(--bg); color:var(--ink);
   font:16px/1.5 system-ui,-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;
-  /* 底部多留一段給提示訊息：捲到最底時，最後一排按鈕會停在提示上方，不會被蓋住 */
-  padding-bottom:calc(var(--tab-h) + var(--safe-b) + var(--toast-lane) + 16px);
+  padding-bottom:calc(var(--tab-h) + var(--safe-b) + 16px);
   -webkit-tap-highlight-color:transparent;
 }
 h1,h2,h3,p{margin:0}
@@ -265,13 +264,12 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 /* toast */
 .toast{
   position:fixed; left:12px; right:12px; margin-inline:auto; width:fit-content; max-width:min(520px, calc(100vw - 24px));
-  bottom:calc(var(--tab-h) + var(--safe-b) + 12px); z-index:40;
+  top:calc(env(safe-area-inset-top, 0px) + 8px); z-index:40; cursor:pointer;   /* 放在最上面：只會蓋到頁首，不會擋住頁面下方的按鈕 */
   background:#1c1f26; color:#fff; border-radius:12px; padding:6px 8px 6px 14px; font-size:14px; min-height:44px;
   display:none; align-items:center; gap:8px; box-shadow:0 6px 24px rgba(0,0,0,.3);
 }
 .toast.on{display:flex}
-#toastMsg{min-width:0; overflow-wrap:anywhere}
-#toastMsg{cursor:pointer}
+#toastMsg{min-width:0; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden}   /* 很長的名稱最多三行 */
 .toast button{all:unset; cursor:pointer; font-weight:700; color:#ffd84d; min-width:44px; min-height:44px; display:grid; place-items:center; white-space:nowrap; padding:0 6px; box-sizing:border-box}
 .toast button:focus-visible{outline:2px solid #ffd84d; border-radius:6px}
 .drop-on .stage{outline:3px dashed var(--accent); outline-offset:3px}
@@ -416,7 +414,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       </div>
       <p class="dlg-msg" id="exportMsg" role="status"></p>
     </div>
-    <p class="note" style="margin-top:0">XML 可匯入 BrickLink 與 BrickStore。收藏只存在這台裝置的瀏覽器裡。iPhone 的 Safari 會清掉一週以上沒打開的網站資料，請定期備份；把這個網頁「加入主畫面」可以避免被清掉。</p>
+    <p class="note" style="margin-top:0">XML 可匯入 BrickLink 與 BrickStore。收藏只存在這台裝置的這個瀏覽器裡，請定期備份：iPhone 的 Safari 會清掉一週以上沒打開的網站資料。「加入主畫面」的版本不會被清，但資料和 Safari 是分開的，要先在 Safari 匯出、再到主畫面版還原。</p>
     <input type="file" id="importFile" accept="application/json,.json,text/plain" hidden>
   </div>
 </dialog>
@@ -500,7 +498,7 @@ const PH_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
 
 /* ===================== 資料清理（API 回應、匯入檔、儲存內容都當成不可信） ===================== */
 // 控制字元，以及會把整行文字方向翻轉的雙向控制字元
-const CTRL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u202A-\u202E\u2066-\u2069]/g;
+const CTRL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
 // 截斷可能剛好切在表情符號中間，留下半個字元會讓 encodeURIComponent 丟例外，所以把落單的半個字元去掉
 const LONE = /[\uD800-\uDBFF][\uDC00-\uDFFF]|[\uD800-\uDFFF]/g;
 function text(v, max) {
@@ -663,10 +661,11 @@ document.addEventListener('error', e => {
 
 // 畫面剛大幅變動（拍照、開關視窗）的一瞬間不收點擊，免得連點兩下時第二下按到剛移過來的別的按鈕
 let tapGuard = 0;
-function guardTaps(ms) { tapGuard = Date.now() + (ms || 350); }
-document.addEventListener('click', e => { if (Date.now() < tapGuard) { e.preventDefault(); e.stopPropagation(); } }, true);
+const tick = () => performance.now();      // 不受手機調時間影響的時鐘
+function guardTaps(ms) { tapGuard = tick() + (ms || 350); }
+document.addEventListener('click', e => { if (tick() < tapGuard) { e.preventDefault(); e.stopPropagation(); } }, true);
 
-let toastTimer = 0, toastMs = 4000, toastHover = false;
+let toastTimer = 0, toastMs = 4000, toastHover = false, toastAt = 0;
 function armToast() {
   const el = $('#toast');
   clearTimeout(toastTimer);
@@ -677,7 +676,9 @@ function toast(msg, actLabel, actFn, ms) {
   $('#toastMsg').textContent = msg;
   btn.hidden = !actLabel;
   btn.textContent = actLabel || '';
-  btn.onclick = actLabel ? () => { toastHover = false; clearTimeout(toastTimer); el.classList.remove('on'); actFn(); } : null;
+  // 提示剛跳出來的瞬間不收點擊：連點兩下的第二下不能剛好按到「復原」
+  btn.onclick = actLabel ? () => { if (tick() - toastAt < 350) return; toastHover = false; clearTimeout(toastTimer); el.classList.remove('on'); actFn(); } : null;
+  toastAt = tick();
   el.classList.add('on');
   toastMs = ms || (actLabel ? 8000 : 4000);
   if (!toastHover && !el.contains(document.activeElement)) armToast();
@@ -691,7 +692,10 @@ function toast(msg, actLabel, actFn, ms) {
   el.addEventListener('pointerleave', () => { toastHover = false; release(); });
   el.addEventListener('focusin', hold);
   el.addEventListener('focusout', release);
-  $('#toastMsg').addEventListener('click', () => { toastHover = false; clearTimeout(toastTimer); el.classList.remove('on'); });   // 點一下訊息就收起來
+  el.addEventListener('click', e => {             // 點提示的任何地方都能收起來（「復原」按鈕除外）
+    if (e.target.closest('#toastAct') || tick() - toastAt < 350) return;
+    toastHover = false; clearTimeout(toastTimer); el.classList.remove('on');
+  });
 })();
 let srTimer = 0;
 function announce(msg) {
@@ -711,13 +715,13 @@ function ask(msg, opts) {
     $('#askMsg').textContent = msg;
     box.innerHTML = '';
     let done = false, safe = null;
-    const openedAt = Date.now();
+    const openedAt = tick();
     const finish = v => { if (done) return; done = true; if (d.open) d.close(); resolve(v); };
     opts.forEach(o => {
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'btn ' + (o.kind || ''); b.textContent = o.label;
       // 剛開啟的瞬間不接受點擊，避免長按 Enter 連續觸發到危險選項
-      b.onclick = () => { if (Date.now() - openedAt < 350) return; finish(o.value); };
+      b.onclick = () => { if (tick() - openedAt < 350) return; finish(o.value); };
       box.appendChild(b);
       if (o.value === null) safe = b;
     });
@@ -749,19 +753,22 @@ function keepFocus(fn) {
   fn();
   if (sel && !a.isConnected) { const n = $('main ' + sel); if (n && !n.disabled) n.focus({ preventScroll: true }); }
 }
+// LINE、Facebook、Instagram 等 App 的內建瀏覽器（尤其 Android）多半存不了下載檔，而且網頁無從得知有沒有存成功
+const IN_APP = /; wv\)|\bLine\/|FBAN|FBAV|FB_IAB|Instagram|MicroMessenger/i.test(navigator.userAgent);
 async function saveFile(name, body, mime) {
   const blob = new Blob([body], { type: mime });
   // 手機上優先用分享選單（可存到「檔案」），不支援時才用下載
   if (window.matchMedia && matchMedia('(pointer: coarse)').matches && navigator.canShare && window.File) {
     try {
       const file = new File([blob], name, { type: mime });
-      if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); return 'shared'; }
+      // 只分享檔案本身：iPhone 會把 title 當成另一個文字項目一起存下來
+      if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); return 'shared'; }
     } catch (e) { if (e && e.name === 'AbortError') return 'cancelled'; }
   }
   const url = URL.createObjectURL(blob), a = document.createElement('a');
   a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
-  return 'downloaded';
+  return IN_APP ? 'unsure' : 'downloaded';
 }
 function dateStamp() { return localDate(Date.now()).replace(/-/g, ''); }
 
@@ -797,7 +804,7 @@ async function fileToCanvas(file) {
 
 /* ===================== 相機 ===================== */
 const video = $('#video'), stage = $('#stage');
-const cam = { stream: null, facing: 'environment', gen: 0, starting: false, resume: false };
+const cam = { stream: null, facing: 'environment', gen: 0, starting: false, resume: false, hiddenAt: 0 };
 let view = 'scan';
 let current = null;      // { full, url, crop, mode, status, items, bbox, error, at, fromHistory }
 let scanSeq = 0, decodeSeq = 0, scanAbort = null, modeTimer = 0;
@@ -809,7 +816,7 @@ function setStage(state) {
 }
 function camError(e) {
   const n = e && e.name;
-  if (n === 'NotAllowedError' || n === 'SecurityError') return '相機沒有開啟權限。請到瀏覽器設定允許這個網站使用相機，或改用「選照片」。';
+  if (n === 'NotAllowedError' || n === 'SecurityError') return '相機沒有開啟權限。請到瀏覽器設定允許這個網站使用相機，或改用「選照片」。iPhone 可以在 Safari 的「網站設定」把相機改成「允許」，之後就不會每次再問。';
   if (n === 'NotFoundError' || n === 'OverconstrainedError') return '找不到可用的相機，請改用「選照片」。';
   if (n === 'NotReadableError') return '相機正被其他程式使用，關掉它之後再試一次。';
   return '這個瀏覽器開不了相機（LINE、Facebook 的內建瀏覽器常見），請改用「選照片」，或用 Safari／Chrome 開啟。';
@@ -948,6 +955,7 @@ function dropCurrent() {
 function startScan(canvas) {
   stopCamera();
   dropCurrent();
+  $('#camMsg').hidden = true;
   const c = current = { full: canvas, url: '', crop: null, mode: settings.mode, status: 'loading', items: [], bbox: null, error: '' };
   $('#shotImg').removeAttribute('src');
   canvas.toBlob(b => {
@@ -1154,6 +1162,7 @@ function renderCollection() {
   if (!collection.length) {
     sum.textContent = '';
     list.innerHTML = '<div class="empty"><h2>還沒有收藏</h2><p>掃描後按「加入收藏」，東西就會出現在這裡。</p>' +
+      (navigator.standalone === true ? '<p class="note">之前在 Safari 裡存的收藏不會自動帶過來。請回 Safari 匯出備份，再到這裡按「匯出／匯入」還原。</p>' : '') +
       '<div class="row"><a class="btn primary" href="#scan">去掃描</a><button class="btn" type="button" data-act="manual">手動新增</button></div></div>';
     return;
   }
@@ -1287,6 +1296,7 @@ function renderHistory() {
 }
 function openHistory(i) {
   const hst = history_[i]; if (!hst) return;
+  guardTaps(500);                        // 整個畫面會換掉，連點兩下的第二下不能按到新畫面上的東西
   stopCamera();
   dropCurrent();
   current = { full: null, url: hst.thumb, crop: null, mode: hst.mode, status: 'done', items: hst.items.slice(), bbox: null, error: '', at: hst.at, fromHistory: true };
@@ -1342,6 +1352,10 @@ async function doExport(kind) {
   } else { name = '積木收藏備份-' + dateStamp() + '.json'; body = buildJson(); mime = 'application/json'; }
   const how = await saveFile(name, body, mime);
   if (how === 'cancelled') { exportSay('已取消，沒有匯出。'); return; }
+  if (how === 'unsure') {                 // 不當成已備份，視窗留著讓使用者改用別的方法
+    exportSay('這個 App 的內建瀏覽器通常存不了檔案。沒有看到下載的話，請按「複製備份文字」，或改用 Chrome／Safari 開啟這個網頁。');
+    return;
+  }
   if (kind === 'json') markBackedUp();
   $('#dlgExport').close(); refresh();
   toast((how === 'shared' ? '已交給分享選單：' : '已開始下載：') + name + extra, null, null, 6000);
@@ -1511,7 +1525,7 @@ const actions = {
     const ok = await ask('要清除全部掃描紀錄嗎？收藏不會受影響。', [{ label: '清除紀錄', value: true, kind: 'danger' }, { label: '取消', value: null }]);
     if (!ok) return;
     history_ = []; saveHistory();
-    if (current && current.fromHistory) { dropCurrent(); setStage('idle'); }      // 掃描頁上還開著的那一筆也一起清掉
+    if (current && current.fromHistory) { dropCurrent(); $('#shotImg').removeAttribute('src'); setStage('idle'); }   // 掃描頁上還開著的那一筆也一起清掉
     refresh(); focusIfLost('#histBody .btn');
   },
   'api-test': testApi,
@@ -1586,13 +1600,17 @@ document.addEventListener('drop', e => {
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
-    if (cam.stream || cam.starting) { cam.resume = stage.dataset.state === 'live' || cam.starting; stopCamera(); }
+    if (cam.stream || cam.starting) { cam.resume = stage.dataset.state === 'live' || cam.starting; cam.hiddenAt = Date.now(); stopCamera(); }
   } else if (cam.resume) {
     cam.resume = false;
-    if (view === 'scan' && !current) startCamera();
+    if (view !== 'scan' || current) return;
+    // 只離開一下才自動重開。離開久了 iPhone 會重新跳出相機權限詢問，沒有人按就跳出來很突兀，所以改成等使用者自己按
+    const away = Date.now() - cam.hiddenAt;
+    if (away >= 0 && away < 45000) startCamera();
+    else { setStage('idle'); const m = $('#camMsg'); m.textContent = '相機已關閉，按「開啟相機」繼續。'; m.hidden = false; }
   }
 });
-// 另一個分頁（或主畫面 App）改了資料時，同步過來，避免互相覆蓋
+// 另一個分頁改了資料時，同步過來，避免互相覆蓋（iPhone 的主畫面版資料是獨立的，不在此列）
 window.addEventListener('storage', e => {
   if (e.storageArea !== localStorage || (e.key && e.key.indexOf(NS) !== 0)) return;
   collection = cleanRows(store.get('collection', []));
