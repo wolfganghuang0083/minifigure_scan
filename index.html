@@ -98,6 +98,9 @@ dialog:not([open]){display:none}
 .guide i:nth-child(2){right:0; top:0; border-left:0; border-bottom:0; border-top-right-radius:10px}
 .guide i:nth-child(3){left:0; bottom:0; border-right:0; border-top:0; border-bottom-left-radius:10px}
 .guide i:nth-child(4){right:0; bottom:0; border-left:0; border-top:0; border-bottom-right-radius:10px}
+.cam-off{position:absolute; left:50%; top:8px; transform:translateX(-50%); z-index:1; display:none; align-items:center; min-height:44px; padding:0 14px; border-radius:999px;
+  border:1px solid rgba(255,255,255,.55); background:rgba(0,0,0,.62); color:#fff; font-size:14px; font-weight:600; white-space:nowrap}
+.stage[data-state="live"] .cam-off{display:inline-flex}
 .guide span{position:absolute; left:50%; transform:translateX(-50%); bottom:-9%; font-size:13px; line-height:1.4; white-space:nowrap; background:rgba(0,0,0,.62); color:#fff; padding:3px 10px; border-radius:999px}
 
 .stage[data-state="shot"]{line-height:0; min-height:120px; display:flex; align-items:center; justify-content:center}
@@ -160,9 +163,13 @@ dialog:not([open]){display:none}
 .conf .txt{color:var(--ink)}
 .match .row{margin-top:12px; grid-column:1 / -1}
 .note{font-size:14px; color:var(--ink-2); margin-top:10px}
+.close-note{grid-column:1 / -1; display:flex; align-items:center; gap:10px; margin-top:12px}
+.close-note span{flex:1; min-width:0}
+.close-note .btn{flex:none}
 .alts{list-style:none; margin:0; padding:0; display:grid; gap:8px}
 .alt{display:grid; grid-template-columns:56px minmax(0,1fr) auto; gap:12px; align-items:center; padding:10px}
 .alt .nm{font-size:15px; font-weight:600; line-height:1.35; overflow-wrap:anywhere}
+.alt .nm a{display:inline-block; padding:12px 0}
 .alt .sub{font-size:13px; color:var(--ink-2); overflow-wrap:anywhere}
 .actions{display:flex; flex-wrap:wrap; gap:8px; margin-top:16px}
 .errbox{border-color:var(--danger)}
@@ -179,6 +186,8 @@ dialog:not([open]){display:none}
 .dkv{display:grid; grid-template-columns:auto minmax(0,1fr); gap:6px 14px; margin:0; font-size:14px; line-height:1.5; align-items:center}
 .dkv dt{color:var(--ink-2); white-space:nowrap}
 .dkv dd{margin:0; min-width:0; overflow-wrap:anywhere; display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px}
+.dkv .long{grid-column:1 / -1}      /* 「Rebrickable 名稱／編號」：標籤自己一行，不會把上面幾列的值推到右邊去 */
+.dkv dt.long{margin-bottom:-6px}
 .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 .flist{list-style:none; margin:0; padding:0; display:grid; gap:8px}
 .flist .fr{display:grid; grid-template-columns:56px minmax(0,1fr); gap:10px; align-items:center; min-height:56px; color:var(--ink); text-decoration:none; border-radius:10px}
@@ -352,6 +361,12 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 .toast.low{top:auto; bottom:calc(var(--tab-h) + var(--safe-b) + 12px); right:12px; max-width:min(520px, calc(100vw - 24px))}
 .toast button{all:unset; cursor:pointer; font-weight:700; color:#ffd84d; min-width:44px; min-height:44px; display:grid; place-items:center; white-space:nowrap; padding:0 6px; box-sizing:border-box}
 .toast button:focus-visible{outline:2px solid #ffd84d; border-radius:6px}
+/* 深色模式：深色的提示和卡片幾乎同色，會看成散在畫面上的字，所以反過來用淺色底 */
+@media (prefers-color-scheme: dark){
+  .toast{background:#eef0f3; color:#16181d}
+  .toast button{color:#1d3fd0}
+  .toast button:focus-visible{outline-color:#1d3fd0}
+}
 .drop-on .stage{outline:3px dashed var(--accent); outline-offset:3px}
 </style>
 </head>
@@ -375,6 +390,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       <div class="stage" id="stage" data-state="idle">
         <video id="video" playsinline muted></video>
         <div class="guide" aria-hidden="true"><i></i><i></i><i></i><i></i><span>一次拍一個，背景越單純越準</span></div>
+        <button class="cam-off" type="button" data-act="cam-stop">關閉相機</button>
         <div class="stage-idle">
           <svg class="big" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 20V12a4 4 0 0 1 4-4h8M44 8h8a4 4 0 0 1 4 4v8M56 44v8a4 4 0 0 1-4 4h-8M20 56h-8a4 4 0 0 1-4-4v-8"/><rect x="25" y="17" width="14" height="11" rx="3"/><path d="M22 30h20l3 12H19zM24 42v8h6v-5h4v5h6v-8"/></svg>
           <p>拍一張人偶、零件或套組的照片，查出它是哪一款。</p>
@@ -457,6 +473,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 <dialog id="dlgItem" aria-labelledby="dlgItemTitle">
   <form class="dlg" id="formItem" method="dialog" novalidate>
     <div class="dlg-head"><h2 id="dlgItemTitle">編輯收藏</h2><button class="btn small" type="button" data-act="close-dlg">關閉</button></div>
+    <div class="info-slot" id="iInfo" hidden></div>
     <div class="field"><label for="iName">名稱</label><input id="iName" autocomplete="off"></div>
     <div class="two">
       <div class="field"><label for="iId">編號</label><input id="iId" required autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="例如 sw0001a"></div>
@@ -479,7 +496,6 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       <button class="btn danger" type="button" data-act="item-delete" id="btnItemDelete">從收藏移除</button>
       <button class="btn primary" type="submit">儲存</button>
     </div>
-    <div class="info-slot" id="iInfo" hidden></div>
   </form>
 </dialog>
 
@@ -548,7 +564,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       <p>收藏、掃描紀錄與設定只存在這台裝置的瀏覽器裡。</p>
       <p>能認出哪些款式由 Brickognize 的資料庫決定，剛上市的新品可能要等它更新。</p>
       <p>年份、主題、套組和零件清單來自 <a href="https://rebrickable.com/" target="_blank" rel="noopener noreferrer">Rebrickable</a> 的公開資料，已經放在這個網站裡。用編號查詢時先查這些檔案：查不到的話，打的字不會傳到別的網站；查到之後和辨識結果一樣，下面說的圖片和開價才會去讀。</p>
-      <p>人偶、套組和零件的圖片直接向 Rebrickable 的圖片主機讀取（不帶來源網址）；它看得到你的 IP 位址，以及畫面上是哪一款。</p>
+      <p>辨識結果和其他候選的縮圖（加入收藏後，收藏裡用的也是同一張）是辨識服務給的網址，直接向它放圖片的主機讀取（不帶來源網址）：目前是 Google 的雲端儲存 storage.googleapis.com，程式也接受 BrickLink 的 img.bricklink.com。那台主機看得到你的 IP 位址，以及畫面上是哪幾款。</p>
+      <p>完整資料裡的零件和人偶圖片，以及用編號查到的那一款的圖片直接向 Rebrickable 的圖片主機讀取（不帶來源網址）；它看得到你的 IP 位址，以及畫面上是哪一款。</p>
       <p>台灣賣場的開價來自 <a href="https://biggo.com.tw/" target="_blank" rel="noopener noreferrer">BigGo 比價</a>：辨識出人偶或套組、用編號查到一款，或打開一筆掃描紀錄後，網頁會把編號（不含照片）傳給它查。那是賣家現在的開價，不是成交價，資料也不多；按「看開價」時，商品縮圖直接向 BigGo 和賣場（蝦皮、Yahoo 拍賣、iOPEN Mall、樂天市場）的圖片主機讀取，它們看得到你的 IP 位址。BigGo 沒有正式開放這個查詢，哪天讀不到時只會剩下連結。不想查可以在上面關掉。</p>
       <p>成交價的資料在 BrickLink，沒有開放給這類網頁取用，所以只附連結；另外附蝦皮、露天、Yahoo 拍賣的搜尋連結。</p>
       <p>這是玩家自製的工具，與 LEGO 集團無關，也未獲其贊助或認可。LEGO® 是 LEGO 集團的商標。</p>
@@ -611,7 +628,8 @@ const LONE = /[\uD800-\uDBFF][\uDC00-\uDFFF]|[\uD800-\uDFFF]/g;
 function text(v, max) {
   return (typeof v === 'string' || typeof v === 'number' ? String(v) : '').replace(CTRL, '').trim().slice(0, max).replace(LONE, m => m.length === 2 ? m : '').trim();
 }
-function line(v, max) { return text(v, max * 2).replace(/\s+/g, ' ').slice(0, max); }
+// 第二次截斷也可能切在表情符號中間，或剛好停在空白後面：同樣把落單的半個字元和尾巴的空白去掉
+function line(v, max) { return text(v, max * 2).replace(/\s+/g, ' ').slice(0, max).replace(LONE, m => m.length === 2 ? m : '').trim(); }
 // 這幾個小工具不管收到什麼都不能丟例外：儲存內容或匯入檔可能含有奇怪的物件
 function num(v) { return typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN; }
 function validTime(v) { const t = num(v); return isFinite(t) && t > 0 && t < 8.64e15 ? t : 0; }
@@ -763,11 +781,13 @@ function priceUrl(it) { const u = catalogUrl(it); return u ? u.split('#')[0] + '
    - BigGo 沒有公開這個服務的說明文件，隨時可能改掉：讀不到就只給連結，不重試。
    - 回應內容一律當成不可信；商品連結只走 BigGo 自己的導購網址。 */
 const TW_API = 'https://api.biggo.com/api/v1/spa/search/', TW_SITE = 'https://biggo.com.tw';
-const TW_TTL = 30 * 60 * 1000, TW_TIMEOUT = 12000, TW_ROWS = 10;
+const TW_TTL = 30 * 60 * 1000, TW_TIMEOUT = 12000, TW_ROWS = 10, TW_RETRY = 2 * 60 * 1000;
 // 商品縮圖：BigGo 回應裡附的圖片網址，只讀 BigGo 和這幾個賣場（蝦皮、Yahoo 拍賣、iOPEN Mall、樂天）的圖片主機，其他一律不讀
 const TW_IMG = { 'img2.biggo.com': '/', 'img.biggo.com': '/', 'cf.shopee.tw': '/file/', 'img.yec.tw': '/ob/', 'mall.iopenmall.tw': '/website/uploads_product/', 'tshop.r10s.com': '/' };
 function twImg(u) { const p = httpsUrl(u); return p && !p.port && own(TW_IMG, p.hostname) && p.pathname.indexOf(TW_IMG[p.hostname]) === 0 ? p.href : ''; }      // 只收預設的連接埠
-const twKnown = Object.create(null), twPending = Object.create(null);
+const twKnown = Object.create(null), twPending = Object.create(null), twFailed = Object.create(null);
+// 用編號查的那一筆每次回來都是新的一張卡片：剛剛才沒查到（或只查到一種寫法）的，這兩分鐘內不再問，按返回、前進來回切換才不會一直送出同一個查詢
+function twSkip(c, q) { return !!c.typed && !!twFailed[q.key] && tick() - twFailed[q.key] < TW_RETRY; }
 function twQuery(it) {
   if (!it || typeof it.id !== 'string') return null;
   if (it.type === 'fig') {
@@ -890,9 +910,10 @@ function twFor(c) { const top = c && c.status === 'done' && c.items[0]; return s
 // 掃描完成（或打開一筆紀錄）之後查第一名的開價；查到了只換卡片上那一列，其他東西不動
 function lookUpTw(c) {
   const q = twFor(c);
-  if (!q || twFresh(q.key)) return;
+  if (!q || twFresh(q.key) || twSkip(c, q)) return;
   c.twError = false;
   loadTw(q).then(v => {
+    if (c.typed) { if (!v || v.part) twFailed[q.key] = tick(); else delete twFailed[q.key]; }
     const now = twFor(c);
     if (!now || now.key !== q.key) return;          // 這個結果已經被重掃換掉了
     c.twError = !v;
@@ -923,7 +944,7 @@ function twHtml(c, top) {
   if (!q) return '';
   const d = twKnown[q.key], go = '<a class="btn small" href="' + esc(twSearchUrl(q.qs[0])) + '" target="_blank" rel="noopener noreferrer">到 BigGo 找 ↗</a>';
   const row = (big, sm, btn) => '<div class="twrow"><span class="txt' + (big ? '' : ' solo') + '">' + (big ? '<span class="big">' + big + '</span>' : '') + '<span class="sm">' + sm + '</span></span>' + btn + '</div>';
-  if (!d) return c.twError ? row('', '讀不到台灣賣場的開價，可以到 BigGo 看。', go) : row('', '查台灣賣場的開價…', '');
+  if (!d) return c.twError || twSkip(c, q) ? row('', '讀不到台灣賣場的開價，可以到 BigGo 看。', go) : row('', '查台灣賣場的開價…', '');
   const what = q.kind === 'set' ? '完整一盒' : '完整一隻', open = '<button class="btn small" type="button" data-act="tw-open">看開價</button>';
   // BigGo 還有下一頁沒看時，範圍和筆數只是第一頁的，要講明
   if (d.n) return row(twRange(d), (d.cut ? 'BigGo 第一頁的開價・' : '台灣賣場開價・') + (d.n >= 4 ? d.n + ' 筆在賣・中位數 ' + twMoney(d.med) : d.n > 1 ? d.n + ' 筆在賣，筆數少僅供參考' : '只找到 1 筆在賣，不能當行情'), open);
@@ -1004,13 +1025,18 @@ document.addEventListener('error', e => {
 let tapGuard = 0, lateGuard = 0;
 const tick = () => performance.now();      // 不受手機調時間影響的時鐘
 function guardTaps(ms) { tapGuard = tick() + (ms || 350); }
+// 用鍵盤操作出來的「點擊」（方向鍵換類型、Enter、空白鍵）不擋：擋的是手指按到剛移過來的東西，鍵盤沒有這個問題，擋掉反而會把剛選的類型跳回去。
+// 這種點擊緊跟在按鍵後面，而且 detail 是 0（手指和滑鼠的至少是 1）
+let keyAt = -1e9;
+['keydown', 'keyup'].forEach(n => document.addEventListener(n, () => { keyAt = tick(); }, true));
+const byKey = e => e.detail === 0 && tick() - keyAt < 100;
 // 編號查詢那一列固定在最上面，不會有東西移到手指底下；按 Enter 送出也是一次「點擊」，不能被擋掉
-document.addEventListener('click', e => { if (tick() < tapGuard && !(e.target && e.target.closest && e.target.closest('#formFind'))) { e.preventDefault(); e.stopPropagation(); } }, true);
+document.addEventListener('click', e => { if (tick() < tapGuard && !byKey(e) && !(e.target && e.target.closest && e.target.closest('#formFind'))) { e.preventDefault(); e.stopPropagation(); } }, true);
 // 完整資料晚到時，會移位的只有那一塊和它後面的東西：那一瞬間只擋這些，上面沒動的按鈕和開著的視窗照常
 document.addEventListener('click', e => {
-  if (tick() >= lateGuard || document.querySelector('dialog[open]')) return;
+  if (tick() >= lateGuard || byKey(e) || document.querySelector('dialog[open]')) return;
   const d = document.querySelector('#results .detail'), t = e.target;
-  if (d && t && t.nodeType === 1 && (d.contains(t) || (d.compareDocumentPosition(t) & 4))) { e.preventDefault(); e.stopPropagation(); }
+  if (d && t && t.nodeType === 1 && $('#results').contains(t) && (d.contains(t) || (d.compareDocumentPosition(t) & 4))) { e.preventDefault(); e.stopPropagation(); }
 }, true);
 
 let toastTimer = 0, toastMs = 4000, toastHover = false, toastAt = 0;
@@ -1058,6 +1084,12 @@ function announce(msg) {
   srAt = tick();
   el.textContent = '';
   srTimer = setTimeout(() => { el.textContent = msg; }, 60);
+}
+// 上一句才剛送去朗讀時，隔一下再說，不要把它蓋掉；等的這段時間情況變了（ok 回傳 false）就不說
+function announceSoon(msg, ok) {
+  const wait = 2500 - (tick() - srAt);
+  if (wait > 0) { setTimeout(() => announceSoon(msg, ok), wait); return; }
+  if (!ok || ok()) announce(msg);
 }
 function openDialog(d) {
   if (typeof d.showModal === 'function') { $('#toast').classList.remove('on'); d.showModal(); guardTaps(); return true; }
@@ -1290,7 +1322,7 @@ function scanErrorText(e) {
   if (e && e.status) return '辨識服務拒絕了這次請求（' + e.status + '）。';
   return '連不上辨識服務。請確認網路；如果一直失敗，可能是服務暫停，或「設定」裡的服務網址有誤。';
 }
-async function runScan() {
+async function runScan(keep) {
   const c = current; if (!c || !c.full) return;
   clearTimeout(modeTimer);
   const seq = ++scanSeq;
@@ -1299,6 +1331,8 @@ async function runScan() {
   const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
   c.mode = settings.mode;
   c.status = 'loading'; c.items = []; c.more = []; c.colors = []; c.bbox = null; c.error = ''; c.figError = false; c.twError = false; c.setsOpen = false;
+  // 換類型重掃（按的是結果上面那一列）：結果區留著原本的高度。頁面一變短，瀏覽器會把畫面拉回最上面，手指底下那一列類型就跑掉了
+  if (keep === true && view === 'scan') { const rb = $('#results'), h = rb.offsetHeight; if (h) { rb.style.minHeight = h + 'px'; c.keepH = true; } }
   renderScan(); announce('辨識中');
   try {
     const f = c.full, r = c.crop || { x: 0, y: 0, w: 1, h: 1 };
@@ -1320,18 +1354,21 @@ async function runScan() {
     c.status = 'error'; c.error = scanErrorText(e);
   } finally { clearTimeout(timer); }
   if (seq !== scanSeq || current !== c) return;
+  useBlNumber(c);
   renderScan();
   lookUpCat(c); lookUpTw(c);
   if (view === 'history') renderHistory();
   if (c.status === 'error') announce('這次沒掃成功。' + c.error);
   else if (!c.items.length) announce('找不到符合的項目' + (c.more.length ? '。另外列出 ' + c.more.length + ' 個相似度偏低的候選' : ''));
-  else announce('找到 ' + c.items.length + ' 個可能的結果，最可能是 ' + c.items[0].name + (c.items[0].score != null ? '，相似度 ' + Math.round(c.items[0].score * 100) + '%' : ''));
+  else announce('找到 ' + c.items.length + ' 個可能的結果，最可能是 ' + c.items[0].name + (c.items[0].score != null ? '，相似度 ' + Math.round(c.items[0].score * 100) + '%' : '') + (closeSecond(c.items) ? '。第二名的分數很接近，請對照' : '') + (c.figError ? '。' + CAT_LOST : ''));
   if (view === 'scan') focusIfLost($('#resHead'));
   // 照片把結果擠到畫面下半部以下時，捲到結果開頭（辨識類型那一列貼齊上緣），不用自己往下找
-  if (view === 'scan' && current === c && !cropping) {
-    const m = $('#results .match') || $('#resHead'), vis = $('.tabbar').getBoundingClientRect().top;
-    if (m && m.getBoundingClientRect().top > vis * 0.55) { guardTaps(); window.scrollTo(0, window.scrollY + $('.modes').getBoundingClientRect().top - 8); }
-  }
+  // 結果出來時人在別的分頁：回到掃描頁再捲。正在編號那一格打字的人不捲，不然打到一半那一格會跑出畫面
+  if (current === c && !cropping) { if (view !== 'scan') c.unseen = true; else if (!$('#formFind').contains(document.activeElement)) showResult(); }
+}
+function showResult() {
+  const m = $('#results .match') || $('#resHead'), vis = $('.tabbar').getBoundingClientRect().top;
+  if (m && m.getBoundingClientRect().top > vis * 0.55) { guardTaps(); window.scrollTo(0, window.scrollY + $('.modes').getBoundingClientRect().top - 8); }
 }
 function dropCurrent() {
   if (current && current.url && !current.fromHistory) URL.revokeObjectURL(current.url);
@@ -1430,10 +1467,11 @@ function cleanSet(id, st) {
     if (!no && !nm) return null;
     return { id: KEY_OK.test(no) ? no : '', name: nm || no, qty: isFinite(q) && q > 1 ? Math.min(999, q) : 1, img: mediaUrl(g[3]) };
   }).filter(Boolean);
-  const np = Math.round(num(st.np)), nf = Math.round(num(st.nfigs)), bl = line(st.bl, 40).toLowerCase(), rb = line(st.rb, 40);
+  const np = Math.round(num(st.np)), nf = Math.round(num(st.nfigs)), bl = line(st.bl, 40).toLowerCase(), rb = line(st.rb, 40), blx = line(st.blx, 40).toLowerCase();
   return {
     id: KEY_OK.test(bl) ? bl : id,                   // BrickLink 另外編了號碼的（例如 col04-10），連結和查價都用它的
     rb: KEY_OK.test(bl) && bl !== rb.toLowerCase() && SET_NO.test(rb) ? rb : '',      // 那種套組在 Rebrickable（多半也是盒子上）的號碼
+    blx: !KEY_OK.test(bl) && KEY_OK.test(blx) && blx !== id ? blx : '',               // BrickLink 把它和別的套組放在同一個號碼底下：畫面照舊用自己的號碼，只有 BrickLink 的連結用那個號碼
     name: line(st.name, 200), img: mediaUrl(st.img), year: catYear(st.year), theme: line(st.theme, 120),
     np: isFinite(np) && np > 0 ? Math.min(999999, np) : 0, figs,
     nfigs: isFinite(nf) && nf > figs.length ? Math.min(9999, nf) : figs.length
@@ -1501,39 +1539,58 @@ function loadMeta() {
 let catalogReady = loadMeta();
 // 辨識完先把第一名的目錄資料讀進來再畫，卡片一出現就是完整的
 function preloadCat(c) {
-  const top = c.items[0], kind = catKind(top);
-  if (!kind) return Promise.resolve();
-  const key = top.id.toLowerCase();
-  // 等的時候同一張照片可能已經重掃成別款了：那一款的檔案還在讀，不能替它記成「讀不到」
-  return loadEntry(kind, key).then(() => { if (c.status === 'done' && c.items[0] === top && !(key in KINDS[kind].known)) c.figError = true; });
+  // 目錄（meta.json）還在路上就先等它：不然卡片會先畫成沒有資料的樣子，到了再變
+  return catalogReady.then(() => {
+    const top = c.items[0], kind = catKind(top);
+    if (!kind) return;
+    const key = top.id.toLowerCase();
+    // 等的時候同一張照片可能已經重掃成別款了：那一款的檔案還在讀，不能替它記成「讀不到」
+    return loadEntry(kind, key).then(() => { if (c.status === 'done' && c.items[0] === top && !(key in KINDS[kind].known)) c.figError = true; });
+  });
+}
+// 辨識出來（或紀錄裡）的套組編號是 Rebrickable 的、BrickLink 另外編號的（8804-10 → col04-10）：和編號查詢一樣，整張卡片改用 BrickLink 的號碼
+function useBlNumber(c) {
+  const top = c.status === 'done' && c.items[0];
+  if (!top || catKind(top) !== 'set') return false;
+  const f = setKnown[top.id.toLowerCase()];
+  if (!f || f.id === top.id.toLowerCase()) return false;
+  c.items[0] = Object.assign({}, top, { id: f.id, url: '' });      // 連結也照這個號碼重新組
+  return true;
 }
 // 掃描完成（或打開一筆紀錄）之後，查第一名的目錄資料，查到了再補上那一塊
 function lookUpCat(c, retry) {
   const top = c.status === 'done' && c.items[0], kind = catKind(top);
   if (!kind) return;
   const key = top.id.toLowerCase(), known = KINDS[kind].known;
-  if (key in known || (c.figError && !retry)) return;
+  if (key in known) { if (useBlNumber(c) && current === c && !cropping) renderResults(); return; }
+  if (c.figError && !retry) return;
   c.figError = false;
   loadEntry(kind, key).then(() => {
     const t = c.status === 'done' && c.items[0];
     if (!t || t.type !== kind || t.id.toLowerCase() !== key) return;      // 這個結果已經被重掃換掉了，不能動到新結果的狀態
     c.figError = !(key in known);                     // 沒連上：畫面上給一顆「再試一次」
+    const swapped = useBlNumber(c);
+    if (swapped) lookUpTw(c);                         // 開價也改用 BrickLink 的號碼查
     if (current !== c || cropping) return;
+    if (swapped) renderResults();
     // 只換那一塊：整張卡片重畫會把焦點從標題或連結上丟掉。按了「再試一次」的人還停在原地時，才把焦點交給換上來的內容
     const row = $('#results .detail'), a = document.activeElement;
     if (!row) { renderResults(); return; }
     const back = row.contains(a) || (retry && (a === document.body || a === $('#resHead')));
-    const h0 = row.offsetHeight, y = window.scrollY, above = row.getBoundingClientRect().top >= 0;
-    row.outerHTML = detailHtml(c, t);
+    const h0 = row.offsetHeight, y = window.scrollY, past = row.getBoundingClientRect().bottom <= 0;
+    row.outerHTML = detailHtml(c, c.items[0]);
     const now = $('#results .detail');
-    // 這一塊還在畫面裡或更下面：它上面的東西不能動（有的瀏覽器會拿它後面的東西當基準把整頁往上捲）。已經捲過它的人則交給瀏覽器穩住畫面
-    if (above && window.scrollY !== y) window.scrollTo(0, y);
+    // 這一塊還在畫面裡（只露出一部分也算）或更下面：它上面的東西不能動，換上來的內容從原地開始（有的瀏覽器會拿它後面的東西當基準把整頁往上捲）。
+    // 已經整塊捲過去的人：眼前的東西要留在原地。瀏覽器自己穩住畫面的（位置已經變了）就不動，不會的（Safari）照這一塊長高多少補捲
+    if (!past) { if (window.scrollY !== y) window.scrollTo(0, y); }
+    else if (now && window.scrollY === y && now.offsetHeight !== h0) window.scrollTo(0, y + now.offsetHeight - h0);
     if (view === 'scan' && now && now.offsetHeight !== h0) lateGuard = tick() + 350;      // 這一塊變高了，它和底下的東西會移位
     if (back) {
       const b = $('.detail [data-act="info-retry"]') || (retry ? $('.detail h3[tabindex]') : null);
       if (b) b.focus({ preventScroll: true }); else focusIfLost('.detail h3[tabindex]', '#resHead');
     }
-    if (retry && key in known && view === 'scan') announce(known[key] ? '年份和清單已經補上' : '目錄裡還沒有這一款的資料');
+    if (retry && view === 'scan') announce(!(key in known) ? '還是讀不到，可能是網路不穩' : known[key] ? '年份和清單已經補上' : '目錄裡還沒有這一款的資料');
+    else if (!retry && c.figError && view === 'scan') announceSoon(CAT_LOST, () => current === c && c.figError && view === 'scan' && !cropping);
   });
 }
 
@@ -1570,6 +1627,7 @@ function setHave(fig, part, n) {
 }
 let buildSaved = true;      // 上一次寫入零件清單進度有沒有成功
 const PARTS_TIP = '拼出這一款需要的零件。手邊有的就按右邊的數字；進度只記在這台裝置上。';
+const CAT_LOST = '讀不到年份和清單，可以按「再試一次」';
 const SETS_SHOWN = 8;        // 套組先列這麼多個，更多的按一下再展開
 
 /* 第一名的完整資料：直接攤開在結果卡片上，不用再點開 */
@@ -1577,6 +1635,7 @@ function topFig() {
   const top = current && current.status === 'done' && current.items[0];
   return (top && top.type === 'fig' && figKnown[top.id.toLowerCase()]) || null;
 }
+function sayParts(f) { const bc = buildCount(f); announce('零件已有 ' + bc.have + '／' + bc.need + (buildSaved ? '' : '。進度沒有存成功')); }
 function partsHtml(f) {
   const bc = buildCount(f);
   let h = '<h3 id="partsHead" tabindex="-1">零件清單（已有 ' + bc.have + '／' + bc.need + '）</h3>' +
@@ -1598,7 +1657,7 @@ function setsHtml(c, f) {
   const shown = c.setsOpen ? f.sets.length : Math.min(f.sets.length, SETS_SHOWN), inApp = !!(catalog && catalog.sets);
   let h = '<h3 id="setsHead" tabindex="-1">出現在這些套組（' + f.nsets + '）</h3><ul class="slist">';
   f.sets.slice(0, shown).forEach(st => {
-    const key = st.num.toLowerCase(), rest = (st.name ? '　' + esc(st.name) : '') + (st.year ? '（' + st.year + '）' : '') + (st.qty > 1 ? '・內含 ' + st.qty + ' 個' : '');
+    const key = st.num.toLowerCase(), rest = (st.name ? '　' + esc(st.name) : '') + (st.year ? '（' + st.year + '）' : '') + (st.qty > 1 ? '<span style="white-space:nowrap">・內含 ' + st.qty + ' 個</span>' : '');
     if (inApp && st.here && KEY_OK.test(key)) { h += '<li><a class="sl" href="#find=' + encodeURIComponent(key) + '"><span class="mono">' + esc(st.num) + '</span>' + rest + '</a></li>'; return; }
     // 套組目錄沒有收的（周邊、書）在 BrickLink 也不是套組，連到資料來源 Rebrickable 的頁面
     const rbk = inApp && SET_NO.test(st.num), u = rbk ? 'https://rebrickable.com/sets/' + st.num + '/' : catalogUrl({ type: 'set', id: st.num });
@@ -1621,7 +1680,7 @@ function figDetail(c, f, it) {
   let h = '<dl class="dkv">' + (f.year ? '<dt>年份</dt><dd>' + f.year + '</dd>' : '') + (f.theme ? '<dt>主題</dt><dd>' + esc(f.theme) + '</dd>' : '') +
     (f.nsets ? '<dt>套組</dt><dd>' + f.nsets + ' 個</dd>' : '') + idRow(it.id) +
     // Rebrickable 的名稱多半把特徵寫得比較細，可以拿來核對是不是這一款；一樣的就不重複
-    (f.name && f.name.toLowerCase() !== it.name.toLowerCase() ? '<dt>Rebrickable 名稱</dt><dd>' + esc(f.name) + '</dd>' : '') + '</dl>';
+    (f.name && f.name.toLowerCase() !== it.name.toLowerCase() ? '<dt class="long">Rebrickable 名稱</dt><dd class="long">' + esc(f.name) + '</dd>' : '') + '</dl>';
   if (f.parts.length) h += partsHtml(f);
   if (f.sets.length) h += setsHtml(c, f);
   if (!f.parts.length && !f.sets.length) h += '<p class="help">目錄裡沒有這一款的零件和套組資料。</p>';
@@ -1630,8 +1689,9 @@ function figDetail(c, f, it) {
 function setDetail(st, it) {
   let h = '<dl class="dkv">' + (st.year ? '<dt>年份</dt><dd>' + st.year + '</dd>' : '') + (st.theme ? '<dt>主題</dt><dd>' + esc(st.theme) + '</dd>' : '') +
     (st.np ? '<dt>零件數</dt><dd>' + st.np.toLocaleString('zh-TW') + '</dd>' : '') + (st.nfigs ? '<dt>人偶</dt><dd>' + st.nfigs + ' 款</dd>' : '') + idRow(it.id) +
-    (st.rb ? '<dt>Rebrickable 編號</dt><dd><span class="mono">' + esc(st.rb) + '</span></dd>' : '') +
-    (st.name && st.name.toLowerCase() !== it.name.toLowerCase() ? '<dt>Rebrickable 名稱</dt><dd>' + esc(st.name) + '</dd>' : '') + '</dl>';
+    (st.rb ? '<dt class="long">Rebrickable 編號</dt><dd class="long"><span class="mono">' + esc(st.rb) + '</span></dd>' : '') +
+    (st.blx ? '<dt class="long">BrickLink 編號</dt><dd class="long"><span class="mono">' + esc(st.blx) + '</span>（和別的套組共用）</dd>' : '') +
+    (st.name && st.name.toLowerCase() !== it.name.toLowerCase() ? '<dt class="long">Rebrickable 名稱</dt><dd class="long">' + esc(st.name) + '</dd>' : '') + '</dl>';
   if (st.figs.length) {
     h += '<h3 id="figsHead" tabindex="-1">裡面的人偶（' + st.nfigs + ' 款）</h3><ul class="flist">';
     st.figs.forEach(g => {
@@ -1671,6 +1731,7 @@ function redrawDetail(sel) {
 
 /* ===================== 用編號查詢 ===================== */
 // 網址是 #find=編號：手機的返回鍵可以回到上一筆，也可以直接把網址傳給別人
+const findSeen = Object.create(null);      // 這一頁查過的編號 → 查到的那一款（別名、少打結尾的都記）
 let parked = null;           // 查編號的時候，原本的掃描結果先收在這裡；回到掃描頁再放回去
 let findSeq = 0;
 function dropParked() {
@@ -1705,28 +1766,30 @@ function nearIds(kind, id) {
   const K = KINDS[kind], p = K.files[K.shard(id)], tail = kind === 'fig' ? /^[a-z]{1,3}$/ : /^-\d{1,3}$/;
   return p ? p.then(d => {
     const m = d && typeof d === 'object' ? d[K.field] : null;
-    return m && typeof m === 'object' ? Object.keys(m).filter(k => own(m, k) && k.indexOf(id) === 0 && tail.test(k.slice(id.length)) && KEY_OK.test(k)).sort() : [];
+    return m && typeof m === 'object' ? Object.keys(m).filter(k => own(m, k) && k.indexOf(id) === 0 && tail.test(k.slice(id.length)) && KEY_OK.test(k)).sort((a, b) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0)) : [];
   }, () => []) : Promise.resolve([]);
 }
 // 查到回傳一筆和辨識結果同樣格式的項目，目錄裡沒有回傳 null（out.near 是只差結尾的編號）；讀不到目錄時丟出例外
 async function findItem(q, out) {
+  const t0 = tick();
   await catalogReady;
-  if (!catalog) { catalogReady = loadMeta(); await catalogReady; }      // 一開始沒讀到的話，這時候再試一次
+  // 一開始沒讀到的話，這時候再試一次；剛剛才為了這次查詢等到逾時的就不再等第二輪
+  if (!catalog && tick() - t0 < CAT_TIMEOUT / 2) { catalogReady = loadMeta(); await catalogReady; }
   if (!catalog) throw new Error('nocat');
   if (!KEY_OK.test(q)) return null;
-  const item = (f, kind) => cleanItem({ id: f.id, name: f.name || f.id, category: f.theme, img: f.img, type: kind });
-  const tries = /^[a-z]+\d/.test(q) && q.indexOf('-') < 0 ? [['fig', figIds(q)], ['set', setIds(q)]] : [['set', setIds(q)], ['fig', figIds(q)]];
-  let lost = false;
+  const item = (f, kind) => cleanItem({ id: f.id, name: f.name || f.id, category: f.theme, img: f.img, type: kind,
+    url: f.blx ? 'https://www.bricklink.com/v2/catalog/catalogitem.page?S=' + encodeURIComponent(f.blx) : '' });
+  // 沒有數字的（redsox）也先當人偶查：不然會被補成 redsox-1 的套組擋住，那一款人偶永遠查不到
+  const tries = (/^[a-z]+\d/.test(q) || !/\d/.test(q)) && q.indexOf('-') < 0 ? [['fig', figIds(q)], ['set', setIds(q)]] : [['set', setIds(q)], ['fig', figIds(q)]];
   for (let i = 0; i < tries.length; i++) {
     const kind = tries[i][0], ids = tries[i][1].filter(id => KEY_OK.test(id));
     if (kind === 'set' && !catalog.sets) continue;
     for (let k = 0; k < ids.length; k++) {
       const f = await loadEntry(kind, ids[k]);
       if (f) return item(f, kind);
-      if (!(ids[k] in KINDS[kind].known)) { lost = true; break; }        // 那個檔沒連上（同一種的幾個寫法都在同一個檔），不能當成「沒有這一款」
+      if (!(ids[k] in KINDS[kind].known)) throw new Error('net');        // 那個檔沒連上：不能當成「沒有這一款」，也不再去讀另一種的檔
     }
   }
-  if (lost) throw new Error('net');
   // 沒有剛好這個編號：只有一款差在結尾就直接給它，好幾款就列出來讓人選
   const near = [];
   for (let i = 0; i < tries.length; i++) {
@@ -1736,8 +1799,22 @@ async function findItem(q, out) {
     for (let k = 0; k < ids.length; k++) (await nearIds(kind, ids[k])).forEach(id => { if (!near.some(n => n.id === id)) near.push({ kind, id }); });
   }
   if (near.length === 1) { const f = await loadEntry(near[0].kind, near[0].id); if (f) return item(f, near[0].kind); }
-  if (out) out.near = near.slice(0, 12).map(n => n.id);
+  if (out) {
+    out.near = [];
+    for (const n of near.slice(0, 12)) { const f = await loadEntry(n.kind, n.id); out.near.push({ id: n.id, name: f ? f.name : '', year: f ? f.year : 0 }); }      // 檔案已經讀進來了，不會多送請求
+    out.more = Math.max(0, near.length - 12);
+  }
   return null;
+}
+// 網址、輸入框和標題換成查到的正式編號（打的是 sw585、75810、大寫或全形都一樣），之後按返回或把網址傳給別人都是同一筆
+function findCanon(c, q) {
+  const top = c.items[0], raw = findHash();
+  if (!top || raw == null || findNorm(raw) !== q) return;
+  const canon = top.id.toLowerCase(), h = '#find=' + encodeURIComponent(canon), box = $('#findQ');
+  c.query = canon;
+  if (location.hash !== h) { try { history.replaceState(history.state, '', h); } catch (e) {} }
+  if (findNorm(box.value) === q) box.value = canon;       // 這段時間裡已經在打下一個編號的話，不要蓋掉
+  if (view === 'scan') setTitle('查編號', canon);
 }
 function startFind(q) {
   const seq = ++findSeq;
@@ -1745,32 +1822,26 @@ function startFind(q) {
   cropping = false; cropDraft = null;
   try { c.setsOpen = !!(history.state && history.state.sets === true); } catch (e) {}      // 按返回回來的：套組清單之前展開過就照樣展開
   const out = {};
-  (q ? findItem(q, out) : Promise.resolve(null)).then(it => { if (seq === findSeq) { c.items = it ? [it] : []; c.near = out.near || []; } }, e => {
+  (q ? findItem(q, out) : Promise.resolve(null)).then(it => { if (seq === findSeq) { c.items = it ? [it] : []; c.near = out.near || []; c.nearMore = out.more || 0; } }, e => {
     if (seq === findSeq) c.error = e && e.message === 'nocat' ? '讀不到目錄檔（data/meta.json）：可能是網路不穩，也可能是這個網站沒有附目錄資料。' : '讀不到目錄資料，可能是網路不穩。';
   }).then(() => {
     if (seq !== findSeq || current !== c) return;
     c.status = c.error ? 'error' : 'done'; c.at = Date.now();
-    const top = c.items[0], raw = findHash();
-    // 網址和輸入框換成查到的正式編號（打的是 sw585、75810、大寫或全形都一樣），之後按返回或把網址傳給別人都是同一筆
-    if (top && raw != null && findNorm(raw) === q) {
-      const canon = top.id.toLowerCase(), h = '#find=' + encodeURIComponent(canon), box = $('#findQ');
-      c.query = canon;
-      if (location.hash !== h) { try { history.replaceState(history.state, '', h); } catch (e) {} }
-      if (findNorm(box.value) === q) box.value = canon;       // 這段時間裡已經在打下一個編號的話，不要蓋掉
-      if (view === 'scan') setTitle('查編號', canon);
-    }
+    if (c.items[0]) findSeen[q] = c.items[0].id.toLowerCase();
+    const top = c.items[0];
+    findCanon(c, q);      // 結果出來時人在別的分頁的話，回到這一筆時 enterFind() 會再叫一次
     if (view === 'scan') { renderScan(); focusIfLost('#resHead'); if (c.backY) window.scrollTo(0, c.backY); }
     c.backY = 0;
     lookUpTw(c);
     if (view !== 'scan') return;
-    announce(c.error ? '這次沒查成功。' + c.error : top ? '查到 ' + top.id + '：' + top.name : q ? '目錄裡找不到 ' + q + (c.near.length ? '，有 ' + c.near.length + ' 款編號開頭一樣' : '') : '請輸入編號');
+    announce(c.error ? '這次沒查成功。' + c.error : top ? '查到 ' + top.id + '：' + top.name : !q ? '請輸入編號' : !KEY_OK.test(q) ? q + ' 不是編號' : '目錄裡找不到 ' + q + (c.near.length ? '，有 ' + c.near.length + ' 款編號開頭一樣' : ''));
   });
 }
 // 網址變成 #find=… 的時候：同一筆還在就不動，不然把掃描結果收起來、開始查
 function enterFind(raw) {
   const q = findNorm(raw);
   $('#findQ').value = q;
-  if (current && current.typed && current.query === q && current.status !== 'error') return;
+  if (current && current.typed && current.query === q && current.status !== 'error') { if (current.status === 'done') findCanon(current, q); return; }
   if (current && !current.typed) {
     if (current.status === 'done') { dropParked(); parked = current; current = null; clearTimeout(modeTimer); }
     else dropCurrent();                                // 辨識到一半或沒掃成功的不留
@@ -1784,8 +1855,12 @@ function leaveFind() {
   current = parked; parked = null;
   cropping = false; cropDraft = null;
   $('#findQ').value = '';
-  // 開價上次沒查到的不在這裡重查：來回切換會一直送出同一個查詢
-  if (current) { lookUpCat(current); if (!current.twError) lookUpTw(current); } else $('#shotImg').removeAttribute('src');
+  // 開價上次沒查到、或只查到一種寫法的，不在這裡重查：來回切換會一直送出同一個查詢。還沒查過、或查到的已經過期的才查
+  if (current) {
+    lookUpCat(current);
+    const tq = twFor(current), td = tq ? twKnown[tq.key] : null;
+    if (tq && !current.twError && (!td || (!td.part && !twFresh(tq.key)))) lookUpTw(current);
+  } else $('#shotImg').removeAttribute('src');
 }
 function findTail() {
   return '<div class="actions"><a class="btn" href="#scan">' + (parked ? '回到剛才的掃描結果' : '回到掃描') + '</a></div>';
@@ -1803,11 +1878,12 @@ function findHtml(c) {
         '<a class="btn small" href="' + esc(twSearchUrl('LEGO ' + q)) + '" target="_blank" rel="noopener noreferrer">到 BigGo 找 ↗</a></div>';
     } catch (e) {}
   }
-  const near = (c.near || []).filter(id => KEY_OK.test(id));
+  const near = (c.near || []).filter(n => KEY_OK.test(n.id));
   return '<div class="card" style="margin-top:14px"><h2 id="resHead" tabindex="-1" style="font-size:16px">' +
     (!q ? '請輸入編號' : KEY_OK.test(q) ? '目錄裡找不到「' + esc(q) + '」' : '「' + esc(q) + '」不是編號') + '</h2>' +
     (near.length ? '<p class="note">編號開頭一樣的有這幾款，點一個看看：</p><ul class="slist">' +
-      near.map(id => '<li><a class="sl" href="#find=' + encodeURIComponent(id) + '"><span class="mono">' + esc(id) + '</span></a></li>').join('') + '</ul>' : '') +
+      near.map(n => '<li><a class="sl" href="#find=' + encodeURIComponent(n.id) + '"><span class="mono">' + esc(n.id) + '</span>' + (n.name ? '　' + esc(n.name) : '') + (n.year ? '（' + n.year + '）' : '') + '</a></li>').join('') + '</ul>' +
+      (c.nearMore ? '<p class="help">另外還有 ' + c.nearMore + ' 款沒有列出，把編號打完整再查。</p>' : '') : '') +
     '<p class="note">可以查的是人偶的 BrickLink 編號（例如 sw0585、st003）和套組編號（例如 75810）。零件編號和名稱在這裡查不到' + (q ? '，可以到下面的網站找' : '') + '。</p>' + links + '</div>' + findTail();
 }
 
@@ -1820,7 +1896,16 @@ function confInfo(score) {
   if (score >= 0.65) return { cls: 'warn', word: '可能是這個', pct };
   return { cls: 'low', word: '不太確定', pct };
 }
-function owned(it) { const r = collection.find(x => x.key === it.type + ':' + it.id); return r ? r.qty : 0; }
+// 第一、二名的分數很接近：多半是同一個角色的不同版本，要提醒對照
+function closeSecond(items) { const a = items[0], b = items[1]; return !!(a && b && a.score != null && b.score != null && a.score - b.score < 0.12); }
+// 收藏裡同一款可能存成另一種寫法（手動新增的 75810、sw585）：照編號查詢認得的寫法找，一模一樣的優先
+function ownedRow(it) {
+  const exact = collection.find(x => x.key === it.type + ':' + it.id);
+  if (exact || (it.type !== 'fig' && it.type !== 'set')) return exact || null;
+  const id = it.id.toLowerCase(), ids = it.type === 'fig' ? figIds(id) : setIds(id).concat(id.replace(/-1$/, ''));
+  return collection.find(x => x.type === it.type && ids.indexOf(x.id.toLowerCase()) >= 0) || null;
+}
+function owned(it) { const r = ownedRow(it); return r ? r.qty : 0; }
 
 function renderScan() { keepFocus(drawScan); }
 function drawScan() {
@@ -1844,9 +1929,10 @@ function placeBox(el, r) {
 }
 // 候選清單的一列（「其他可能」和「更多相近的項目」共用）
 function altRow(it, act, i) {
-  const u = catalogUrl(it), m = owned(it);
+  const u = catalogUrl(it), m = owned(it), key = it.id.toLowerCase(), inApp = !!catKind(it) && KEY_OK.test(key);      // 目錄查得到的（人偶、套組）直接在這一頁看完整資料
   return '<li class="card alt">' + thumbHtml(it.img, 'thumb sm', act === 'add-more') + '<div><div class="nm">' +
-    (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer" style="color:inherit">' + esc(it.name) + '</a>' : esc(it.name)) +
+    (inApp ? '<a href="#find=' + encodeURIComponent(key) + '" style="color:inherit">' + esc(it.name) + '<span class="sr-only">（看完整資料）</span></a>'
+      : u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer" style="color:inherit">' + esc(it.name) + ' ↗<span class="sr-only">（在新分頁開啟 BrickLink）</span></a>' : esc(it.name)) +
     '</div><div class="sub">' + esc(it.id) + '・' + TYPES[it.type].label + (it.score != null ? '・' + Math.round(it.score * 100) + '%' : '') + (m ? '・已有 ' + m : '') + '</div></div>' +
     '<button class="btn small" type="button" data-act="' + act + '" data-i="' + i + '">' + (m ? '再加 1 個' : '加入收藏') +
     '<span class="sr-only">：' + esc(it.name) + '</span></button></li>';
@@ -1887,6 +1973,7 @@ function moreHtml(c) {
 function renderResults() { keepFocus(drawResults); }
 function drawResults() {
   const box = $('#results'), c = current;
+  if (!c || !c.keepH || c.status !== 'loading') { box.style.minHeight = ''; if (c) c.keepH = false; }
   if (!c) { box.innerHTML = ''; return; }
   if (cropping) {
     const ok = cropDraft && cropDraft.w >= 0.05 && cropDraft.h >= 0.05;
@@ -1899,7 +1986,7 @@ function drawResults() {
     return;
   }
   if (c.typed && !(c.status === 'done' && c.items.length)) { box.innerHTML = findHtml(c); return; }
-  if (c.status === 'loading') { box.innerHTML = ''; return; }
+  if (c.status === 'loading') { box.innerHTML = c.keepH ? '<p class="note">辨識中…</p>' : ''; return; }      // 留著高度時照片多半在畫面外，這裡要看得到還在辨識
   const tail = c.typed ? findTail() : '<div class="actions">' +
     (c.full ? '<button class="btn" type="button" data-act="crop">框選範圍重掃</button>' : '') +
     (c.full && c.crop ? '<button class="btn" type="button" data-act="crop-clear">改掃整張照片</button>' : '') +
@@ -1917,7 +2004,7 @@ function drawResults() {
     return;
   }
   const top = c.items[0], next = c.items[1], ci = confInfo(top.score), cu = catalogUrl(top), n = owned(top), mk = marketParts(top, n > 0);
-  const close = next && top.score != null && next.score != null && top.score - next.score < 0.12;
+  const close = closeSecond(c.items);
   let h = '<h2 class="section-title" id="resHead" tabindex="-1">' + (c.typed ? '編號查詢的結果' : c.fromHistory ? '當時的結果' : '最可能的結果') + '</h2><article class="card match' + (c.typed ? ' typed' : '') + '">' +
     thumbHtml(top.img, 'thumb') + '<div><h2>' + esc(top.name) + '</h2><div class="meta">' +
     '<span class="tag id">' + esc(top.id) + '</span><span class="tag">' + TYPES[top.type].label + '</span>' +
@@ -1926,12 +2013,12 @@ function drawResults() {
     '</div><div class="row">' +
     '<button class="btn primary" type="button" data-act="add" data-i="0">' + (n ? '再加 1 個（已有 ' + n + '）' : '加入收藏') + '</button>' +
     (cu ? '<a class="btn" href="' + esc(cu) + '" target="_blank" rel="noopener noreferrer">' + (catKind(top) ? '到 BrickLink 看 ↗' : '看詳細資料 ↗') + '</a>' : '') +
-    (n ? '<button class="btn" type="button" data-act="edit" data-key="' + esc(top.type + ':' + top.id) + '">填單價、新舊與備註</button>' : '') +
-    '</div>' + twHtml(c, top) + mk[0] + colorsHtml(c, top) + detailHtml(c, top) + mk[1] + '</article>';
-  if (close) h += '<p class="note">第二名的分數很接近，常見於同一個角色的不同版本。請對照圖片確認是哪一款。</p>';
+    (n ? '<button class="btn" type="button" data-act="edit" data-key="' + esc(ownedRow(top).key) + '">填單價、新舊與備註</button>' : '') +
+    '</div>' + (close ? '<p class="note close-note"><span>第二名的分數很接近（' + esc(next.id) + '），常見於同一個角色的不同版本。</span>' +
+      '<button class="btn small" type="button" data-act="to-alts">對照圖片</button></p>' : '') + twHtml(c, top) + mk[0] + colorsHtml(c, top) + detailHtml(c, top) + mk[1] + '</article>';
   if (ci && ci.cls === 'low') h += '<p class="note">相似度偏低，結果可能不對。' + (live ? '可以試試：' : '') + '</p>' + tips;
   if (c.items.length > 1) {
-    h += '<h2 class="section-title">其他可能</h2><ul class="alts">';
+    h += '<h2 class="section-title" id="altsHead" tabindex="-1">其他可能</h2><ul class="alts">';
     c.items.slice(1).forEach((it, k) => { h += altRow(it, 'add', k + 1); });
     h += '</ul>';
   }
@@ -1973,7 +2060,7 @@ const CROP_PRESETS = {
 function addToCollection(it) {
   const row = cleanRow(Object.assign({}, it, { qty: 1 }));
   if (!row) return;
-  const have = collection.find(r => r.key === row.key);
+  const have = ownedRow(row), key = have ? have.key : row.key;      // 已經用另一種寫法存過的，加在那一筆上
   if (have) { have.qty = Math.min(99999, have.qty + 1); have.updatedAt = Date.now(); }
   else collection.unshift(row);
   const ok = saveCollection();
@@ -1981,11 +2068,11 @@ function addToCollection(it) {
   if (!ok) return;
   const total = have ? have.qty : 1;
   toast('已加入收藏：' + row.name + (total > 1 ? '（共 ' + total + ' 個）' : ''), '復原', () => {
-    const r = collection.find(x => x.key === row.key);
+    const r = collection.find(x => x.key === key);
     if (!r) { focusIfLost(); return; }
     if (r.qty > 1) r.qty -= 1; else collection = collection.filter(x => x !== r);
     saveCollection(); refresh();
-    focusIfLost('.match [data-act="add"]', '#resHead', cardButton(row.key));
+    focusIfLost('.match [data-act="add"]', '#resHead', cardButton(key));
   });
   if (!settings.persistAsked && navigator.storage && navigator.storage.persist) {
     settings.persistAsked = true; saveSettings();
@@ -2078,25 +2165,31 @@ function openEdit(key) {
   $('#iLinks').hidden = !ml.length;
   $('#iLinks').style.visibility = '';
   $('#iLinks').innerHTML = ml.length ? '<span class="help" style="width:100%">查行情</span>' + marketBtns(ml) : '';
-  // 目錄裡有這一款時，在視窗最底下多一顆按鈕（放最底下，出現時才不會把上面的欄位往下推）
-  const slot = $('#iInfo'), k = editing.key, kind = r ? catKind(r) : '';
+  // 目錄裡有這一款時，標題底下多一顆按鈕（那一格的高度是固定的，內容晚到時下面的欄位不會被往下推）
+  const slot = $('#iInfo'), k = editing.key;
   const fill = f => {
-    slot.innerHTML = f ? '<button class="btn" type="button" data-act="info-row">' + (settings.tw ? '看完整資料與開價' : '看完整資料') + '</button>'
+    slot.innerHTML = f ? '<button class="btn" type="button" data-act="info-row" data-id="' + esc(f.id) + '">' + (settings.tw ? '看完整資料與開價' : '看完整資料') + '</button>'
       : '<span class="help">' + (f === null ? '目錄裡沒有這一款的資料。' : '查詢目錄資料…') + '</span>';
   };
-  slot.hidden = !kind;
-  if (kind) {
+  const look = () => {
+    const kind = r ? catKind(r) : '';
+    slot.hidden = !kind;
+    if (!kind) return;
     const key = r.id.toLowerCase(), known = KINDS[kind].known;
     fill(known[key] || undefined);                    // 已經讀過的直接出現；其餘（包含另一種寫法的編號）查完再換
     if (!known[key]) findEntry(kind, key).then(f => {
       if (editing && editing.key === k && $('#dlgItem').open) { if (f !== undefined) fill(f); else slot.innerHTML = '<span class="help">讀不到目錄資料，可能是網路不穩。</span>'; }
     });
-  }
+  };
+  look();
+  // 目錄（data/meta.json）還沒讀到就打開視窗的：讀到之後再補上這顆按鈕
+  if (r && !catalog) catalogReady.then(() => { if (catalog && editing && editing.key === k && $('#dlgItem').open) look(); });
   editing.snap = formSnap();
   openDialog($('#dlgItem'));
 }
 // 編輯視窗裡每一格現在的內容：用來看打開之後有沒有改過
-function formSnap() { return ['#iName', '#iId', '#iType', '#iCat', '#iQty', '#iCond', '#iPrice', '#iNote'].map(q => $(q).value).join('\u0001'); }
+// 數字欄位打了不是數字的內容時，瀏覽器回報的值是空字串：另外做記號，才不會被當成沒改過
+function formSnap() { return ['#iName', '#iId', '#iType', '#iCat', '#iQty', '#iCond', '#iPrice', '#iNote'].map(q => { const el = $(q); return el.value + (el.validity && el.validity.badInput ? '\u0002' : ''); }).join('\u0001'); }
 function editLinksFresh() {
   const r = editing && editing.key ? collection.find(x => x.key === editing.key) : null;
   $('#iLinks').style.visibility = !r || (line($('#iId').value, 60) === r.id && $('#iType').value === r.type) ? '' : 'hidden';
@@ -2106,7 +2199,7 @@ $('#iType').addEventListener('change', editLinksFresh);
 $('#formItem').addEventListener('submit', e => { e.preventDefault(); saveItem(); });
 // 存下編輯視窗的內容。存好回傳那一筆，欄位有問題回傳 null（視窗留著）
 function saveItem() {
-  const err = $('#itemErr'), fail = m => { err.textContent = m; err.hidden = false; return null; };
+  const err = $('#itemErr'), fail = m => { err.textContent = m; err.hidden = false; err.scrollIntoView({ block: 'nearest' }); return null; };
   const id = line($('#iId').value, 60), qty = Number($('#iQty').value), pv = $('#iPrice').value.trim(), type = $('#iType').value;
   // 數字欄位打了不是數字的內容時，瀏覽器回報的值是空字串，不能當成「留空」
   const bad = el => !!(el.validity && el.validity.badInput);
@@ -2311,6 +2404,7 @@ $('#formSettings').addEventListener('submit', e => {
   if (!api) { err.textContent = '服務網址要以 https:// 開頭。'; err.hidden = false; return; }
   const twWas = settings.tw;
   settings.api = api; settings.currency = line($('#sCur').value, 6) || 'NT$'; settings.tw = $('#sTw').checked;
+  if (!twWas && settings.tw) Object.keys(twFailed).forEach(k => { delete twFailed[k]; });      // 自己把開關再打開的：一定重查
   const saved = saveSettings();
   $('#dlgSettings').close(); refresh();
   if (!twWas && settings.tw && current) lookUpTw(current);      // 剛打開開關才補查；只是改別的設定不會再問 BigGo
@@ -2352,14 +2446,15 @@ function refresh() {
 function setTitle(t, sub) { $('#viewTitle').textContent = t; document.title = t + (sub ? ' ' + sub : '') + '｜積木人偶掃描器'; }
 // 點站內連結離開之前，把捲到哪裡記在這一筆瀏覽紀錄上：按返回回到這一頁時捲回原處，新開的頁面從最上面開始
 try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) {}
-function saveScroll() { try { history.replaceState({ y: Math.round(window.scrollY), sets: !!(current && current.typed && current.setsOpen) }, ''); } catch (e) {} }
+function saveScroll(row) { try { history.replaceState({ y: Math.round(window.scrollY), sets: !!(current && current.typed && current.setsOpen), row: row || '' }, ''); } catch (e) {} }
+function savedRow() { let st = null; try { st = history.state; } catch (e) {} return st && typeof st.row === 'string' ? st.row : ''; }      // 從收藏的哪一筆點出去的
 function savedScroll() { let st = null; try { st = history.state; } catch (e) {} return st && typeof st.y === 'number' && st.y > 0 && st.y < 1e7 ? st.y : 0; }
 document.addEventListener('click', e => {
   const a = e.target && e.target.closest ? e.target.closest('a[href^="#"]') : null;
   if (a && !e.defaultPrevented) saveScroll();
 }, true);
 function route() {
-  const fq = findHash(), v = fq != null ? 'scan' : (location.hash || '#scan').slice(1), y = savedScroll();
+  const fq = findHash(), v = fq != null ? 'scan' : (location.hash || '#scan').slice(1), y = savedScroll(), row = savedRow();
   const next = own(VIEWS, v) ? v : 'scan';
   if (next !== 'scan' || fq != null) {         // 離開掃描頁、或改成查編號，一定關相機，包含還在開啟途中的
     stopCamera(); cam.resume = false;
@@ -2379,8 +2474,9 @@ function route() {
   setTitle(fq != null ? '查編號' : VIEWS[view], fq != null && current && current.typed ? current.query : '');
   if (view === 'scan') renderScan(); else refresh();
   window.scrollTo(0, y);
+  if (view === 'scan' && current && current.unseen) { current.unseen = false; if (!y && !cropping && !current.typed) showResult(); }
   if (y && view === 'scan' && current && current.typed && current.status === 'loading') current.backY = y;      // 還在查：畫出來之後再捲
-  focusIfLost(view === 'scan' && current ? '#resHead' : null);
+  focusIfLost(view === 'scan' && current ? '#resHead' : view === 'collection' && row ? cardButton(row) : null);
   if (view === 'scan' && current && current.fromHistory && current.items.length) announce('已開啟紀錄：' + current.items[0].name);
 }
 window.addEventListener('hashchange', route);
@@ -2389,6 +2485,8 @@ const actions = {
   'settings': openSettings,
   'cam-start': startCamera,
   'cam-flip': () => { cam.facing = cam.facing === 'environment' ? 'user' : 'environment'; startCamera(); },
+  // 關掉相機回到一開始的畫面：編號查詢那一列會回來。畫面整個換掉，連點的第二下不算
+  'cam-stop': () => { guardTaps(); stopCamera(); cam.resume = false; setStage('idle'); focusIfLost('.stage-idle [data-act="cam-start"]'); },
   'pick': () => { const f = $('#file'); f.value = ''; f.click(); },
   'shoot': () => { const c = captureFrame(); if (c) { guardTaps(500); startScan(c); } else toast('相機還沒準備好，請再按一次。'); },
   'retake': () => {
@@ -2410,14 +2508,22 @@ const actions = {
   'more-toggle': () => { if (!current) return; current.moreOpen = !current.moreOpen; guardTaps(); renderResults(); },      // 連點兩下不能開了又關；收起來頁面還會變短、整個往下移
   'more-tab': el => { if (!current) return; if (current.moreTab !== el.dataset.i) guardTaps(); current.moreTab = el.dataset.i; renderResults(); },
   'tw-open': () => openTw(),
+  // 捲到「其他可能」：頁面整個移位，手指連點的第二下不算
+  'to-alts': () => { const h = $('#altsHead'); if (!h) return; guardTaps(); h.scrollIntoView({ block: 'start' }); h.focus({ preventScroll: true }); },
   'info-retry': () => { if (!current) return; current.figError = false; renderResults(); lookUpCat(current, true); focusIfLost('#resHead'); },
   // 收藏裡的一筆：到這個編號的完整資料。視窗裡改過的東西先存起來，不能默默丟掉
-  'info-row': () => {
-    let r = editing && editing.key && collection.find(x => x.key === editing.key); if (!r) return;
-    if (formSnap() !== editing.snap) { r = saveItem(); if (!r) return; }
+  'info-row': el => {
+    if (!editing || !editing.key) return;
+    const old = collection.find(x => x.key === editing.key);      // 別的分頁把這一筆移除了的話會找不到：沒改過就直接去查，不把它加回來
+    let rowKey = old ? old.key : '', to = el.dataset.id || line($('#iId').value, 60);           // 按鈕出現時在目錄裡查到的那一筆（收藏裡寫 col02 的套組是 col02-1，不是人偶 col002）
+    if (formSnap() !== editing.snap) {
+      const r = saveItem(); if (!r) return;
+      rowKey = r.key;
+      if (!old || r.key !== old.key) to = r.id;                   // 編號或類型改過了：照新的編號查
+    }
     if ($('#dlgItem').open) $('#dlgItem').close();
-    saveScroll();
-    location.hash = '#find=' + encodeURIComponent(r.id.toLowerCase());
+    saveScroll(rowKey);
+    location.hash = '#find=' + encodeURIComponent(to.toLowerCase());
   },
   'find-retry': () => { if (current && current.typed) { guardTaps(); startFind(current.query); renderScan(); focusIfLost('#resHead'); } },
   'copy': async el => {
@@ -2429,10 +2535,10 @@ const actions = {
     const f = topFig(), pt = f && f.parts[Number(el.dataset.i)]; if (!pt) return;
     const n = haveOf(f, pt);
     setHave(f, pt, n >= pt.qty ? 0 : n + 1);
-    redrawDetail('[data-act="part-have"][data-i="' + Number(el.dataset.i) + '"]');
+    redrawDetail('[data-act="part-have"][data-i="' + Number(el.dataset.i) + '"]'); sayParts(f);
   },
-  'part-all': () => { const f = topFig(); if (!f) return; f.parts.forEach(pt => setHave(f, pt, pt.qty)); redrawDetail('[data-act="part-none"]'); },
-  'part-none': () => { const f = topFig(); if (!f) return; f.parts.forEach(pt => setHave(f, pt, 0)); redrawDetail('[data-act="part-all"]'); },
+  'part-all': () => { const f = topFig(); if (!f) return; f.parts.forEach(pt => setHave(f, pt, pt.qty)); redrawDetail('[data-act="part-none"]'); sayParts(f); },
+  'part-none': () => { const f = topFig(); if (!f) return; f.parts.forEach(pt => setHave(f, pt, 0)); redrawDetail('[data-act="part-all"]'); sayParts(f); },
   'manual': () => openEdit(null),
   'edit': el => openEdit(el.dataset.key),
   'inc': el => {
@@ -2499,12 +2605,24 @@ $('#formFind').addEventListener('submit', e => {
   const a = document.activeElement;
   if (a && e.currentTarget.contains(a)) a.blur();      // 收起手機的鍵盤；焦點也不留在按鈕上，結果出來時才會移到結果的標題
   saveScroll();
-  const h = '#find=' + encodeURIComponent(q), c = current;
-  // 打的是畫面上這一款的另一種寫法（sw585、75810）：不要多出一筆一樣的瀏覽紀錄
-  if (location.hash !== h && c && c.typed && c.status === 'done' && c.items.length && figIds(q).concat(setIds(q)).indexOf(c.query) >= 0) {
-    findItem(q).then(it => !!it && it.id.toLowerCase() === c.query, () => false).then(same => {
-      if (same && current === c) { box.value = c.query; focusIfLost('#resHead'); } else location.hash = h;
-    });
+  const h = '#find=' + encodeURIComponent(q), c = current, h0 = location.hash;
+  const shown = h0 !== h && c && c.typed && c.status === 'done' && c.items.length ? c.query : '';
+  const stay = () => { box.value = shown; focusIfLost('#resHead'); };
+  // 之前查過、查到的就是畫面上這一款（別名、少打結尾的也算）：不要多出一筆一樣的瀏覽紀錄
+  if (shown && findSeen[q] === shown) { stay(); return; }
+  // 沒打過的寫法，但可能就是畫面上這一款：另一種寫法（sw585、75810）、它在 Rebrickable 的號碼（col04-10 的 8804-10），或只差結尾（gb012 → gb012a）。
+  // 要讀的檔通常已經在手上，馬上就知道。等超過 0.3 秒就照一般的查法；這段時間人已經去別的地方就不動
+  const ids = figIds(q).concat(setIds(q)), rec = shown && c.items[0].type === 'set' ? setKnown[shown] : null;
+  if (shown && (ids.indexOf(shown) >= 0 || (rec && rec.rb && ids.indexOf(String(rec.rb).toLowerCase()) >= 0) || ids.some(v => shown.indexOf(v) === 0 && /^(?:[a-z]{1,3}|-\d{1,3})$/.test(shown.slice(v.length))))) {
+    let done = false;
+    const end = same => {
+      if (done) return;
+      done = true;
+      if (current !== c || location.hash !== h0) return;
+      if (same) { findSeen[q] = shown; stay(); } else location.hash = h;
+    };
+    findItem(q).then(it => !!it && it.id.toLowerCase() === shown, () => false).then(end);
+    setTimeout(end, 300, false);
     return;
   }
   if (location.hash === h) route(); else location.hash = h;
@@ -2531,7 +2649,7 @@ document.querySelectorAll('input[name="mode"]').forEach(r => r.addEventListener(
   if (c.status === 'loading') { scanSeq++; if (scanAbort) scanAbort.abort(); }      // 舊類型的請求先取消，畫面維持「辨識中」
   else if (c.mode === settings.mode) return;
   modeTimer = setTimeout(() => {
-    if (current === c && !cropping && (c.status === 'loading' || c.mode !== settings.mode)) runScan();
+    if (current === c && !cropping && (c.status === 'loading' || c.mode !== settings.mode)) runScan(true);
   }, 300);
 }));
 document.addEventListener('paste', e => {

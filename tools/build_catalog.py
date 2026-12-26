@@ -46,6 +46,7 @@ IMG_BASE = 'https://cdn.rebrickable.com/media/'      # images are stored as the 
 BUCKET = 250                                         # figure numbers per file
 MIN_FIGS = 5000                                      # fewer than this means a source file changed shape
 MIN_SETS = 5000
+MIN_SET_BL = 3000                                    # sets with a BrickLink number in set_mappings (5,701 in 2026-12)
 SET_FIGS_MAX = 100                                   # figures listed for one set
 KEY_OK = r'^[a-z0-9][a-z0-9._-]{0,39}$'              # the page asks only for numbers of this shape
 
@@ -117,11 +118,12 @@ def media_path(url):
     return path if re.match(r'^[A-Za-z0-9._/-]{1,200}$', path) and '..' not in path else ''
 
 
-ZERO_WIDTH = re.compile('[\u200b-\u200d\u2060\ufeff]')
+# characters that take no room on screen: soft hyphen, zero-width space and joiners, direction marks and controls, word joiner and friends, BOM
+ZERO_WIDTH = re.compile('[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]')
 
 
 def clean_name(v, n):
-    """A name as the page shows it: no zero-width characters, single spaces, cut to n characters."""
+    """A name as the page shows it: no invisible characters (see ZERO_WIDTH), single spaces, cut to n characters."""
     return ' '.join(ZERO_WIDTH.sub('', v or '').split())[:n].rstrip()
 
 
@@ -281,11 +283,12 @@ def main():
     kept = {}
     for sn in sorted(sets):
         key = sn.lower()
-        bls = sorted(set_bl.get(sn, ()))
+        bls = sorted(b for b in set_bl.get(sn, ()) if re.search(r'[a-z0-9]', b))      # a "?" in the source is not a number
         if bls and not any(re.search(r'-\d+$', b) for b in bls):
             skipped['not a set on BrickLink'] += 1
             continue
-        if re.match(r'\d{8}', key):
+        # ... unless BrickLink files it under an ordinary set number (the sealed box 648663888-1 is its 71048-3)
+        if re.match(r'\d{8}', key) and not any(re.match(r'\d{1,7}-[1-9]\d?$', b) for b in bls):
             skipped['barcode'] += 1
             continue
         if not re.match(KEY_OK, key):
@@ -305,11 +308,14 @@ def main():
         owner.setdefault(kept[sn], sn)
     print('%d sets share their BrickLink number with another set and stay under their own number, e.g. %s' % (
         len(shared), ', '.join(shared[:6])))
+    # a BrickLink number of a set that is left out is never handed to another set: better not found than the wrong set
+    gone = {b for sn, bls in set_bl.items() if sn not in kept for b in bls if re.search(r'-\d+$', b)}
     for sn in sorted(kept):
-        owner.setdefault(sn.lower(), sn)
+        if sn.lower() not in gone:
+            owner.setdefault(sn.lower(), sn)
     reach = {}      # kept set -> a key that finds it (BrickLink's number first), or nothing
     for sn in kept:
-        reach[sn] = kept[sn] if owner[kept[sn]] == sn else sn.lower() if owner[sn.lower()] == sn else ''
+        reach[sn] = kept[sn] if owner[kept[sn]] == sn else sn.lower() if owner.get(sn.lower()) == sn else ''
     print('sets no key reaches: %s' % ', '.join(sorted(sn for sn in kept if not reach[sn])))
     recs = {}
     for sn in sorted(kept):
@@ -337,6 +343,8 @@ def main():
         if kept[sn] != key and owner[kept[sn]] == sn:
             rec['bl'] = kept[sn]
             rec['rb'] = sn
+        elif kept[sn] != key:
+            rec['blx'] = kept[sn]      # BrickLink files it under a number that shows another set here: only for the link
         recs[sn] = rec
     for key, sn in owner.items():
         set_shards.setdefault(set_shard_of(key), {'sets': {}})['sets'][key] = recs[sn]
@@ -389,7 +397,8 @@ def main():
         (total < before * 0.9, '%d figures, %d before' % (total, before)),
         (no_parts > total * 0.05, '%d figures without a parts list' % no_parts),
         (no_sets > total * 0.1, '%d figures without a set' % no_sets),
-        (total_sets < max(MIN_SETS, sets_before * 0.9), '%d sets, %d before' % (total_sets, sets_before))) if bad]
+        (total_sets < max(MIN_SETS, sets_before * 0.9), '%d sets, %d before' % (total_sets, sets_before)),
+        (len(set_bl) < MIN_SET_BL, 'only %d sets have a BrickLink number' % len(set_bl))) if bad]
     if thin and not FORCE:
         print('The result looks incomplete (%s). Nothing written; set FORCE=1 to write it anyway.' % '; '.join(thin))
         return 1
@@ -397,22 +406,39 @@ def main():
         print('DRY_RUN: nothing written.')
         return 0
 
-    changed = 0
+    # every changed file is first written in full under a temporary name; only when all of them are there are they
+    # put in place and the files that are no longer needed removed. A run that fails while writing changes nothing.
+    parts = []
+    try:
+        for sub, files in (('fig', bodies), ('set', set_bodies)):
+            out_dir = os.path.join(OUT_DIR, sub)
+            os.makedirs(out_dir, exist_ok=True)
+            for name, body in sorted(files.items()):
+                path = os.path.join(out_dir, name + '.json')
+                old = None
+                if os.path.exists(path):
+                    with open(path, encoding='utf-8') as f:
+                        old = f.read()
+                if old != body:
+                    parts.append((path + '.part', path))
+                    with open(path + '.part', 'w', encoding='utf-8') as f:
+                        f.write(body)
+    except BaseException:
+        for tmp, _ in parts:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+        raise
+    for tmp, path in parts:
+        os.replace(tmp, path)
+    changed = len(parts)
     for sub, files in (('fig', bodies), ('set', set_bodies)):
         out_dir = os.path.join(OUT_DIR, sub)
-        os.makedirs(out_dir, exist_ok=True)
-        for name, body in sorted(files.items()):
-            path = os.path.join(out_dir, name + '.json')
-            old = None
-            if os.path.exists(path):
-                with open(path, encoding='utf-8') as f:
-                    old = f.read()
-            if old != body:
-                changed += 1
-                with open(path, 'w', encoding='utf-8') as f:
-                    f.write(body)
         for name in os.listdir(out_dir):
-            if name.endswith('.json') and name[:-5] not in files:
+            if name.endswith('.part'):      # left behind by a run that was killed
+                os.remove(os.path.join(out_dir, name))
+            elif name.endswith('.json') and name[:-5] not in files:
                 changed += 1
                 os.remove(os.path.join(out_dir, name))
     meta_path = os.path.join(OUT_DIR, 'meta.json')
