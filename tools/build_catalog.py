@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the small catalogue files the scanner page reads (data/fig/*.json and data/set/*.json).
+"""Build the small catalogue files the page reads (data/fig/*.json, data/set/*.json and data/browse/*.json).
 
 Source: the public daily CSV files from Rebrickable (https://rebrickable.com/downloads/).
 Nothing else is contacted. Each file is downloaded at most once per run and kept in
@@ -29,7 +29,7 @@ import urllib.request
 BASE = 'https://cdn.rebrickable.com/media/downloads/'
 # every file the script reads, with the columns it reads; a file or a column that is missing stops the build
 NEEDED = {
-    'colors': ['id', 'name'],
+    'colors': ['id', 'name', 'rgb'],
     'parts': ['part_num', 'name', 'part_cat_id'],
     'sets': ['set_num', 'name', 'year', 'theme_id', 'num_parts', 'img_url'],
     'minifigs': ['fig_num', 'name', 'img_url'],
@@ -84,7 +84,7 @@ def fetch(name):
         else:
             return None
     try:
-        with gzip.open(path, 'rt', encoding='utf-8', newline='') as f:
+        with gzip.open(path, 'rt', encoding='utf-8-sig', newline='') as f:      # -sig: a byte order mark would become part of the first column's name
             rows = list(csv.DictReader(f))
         SOURCE_DAYS.append(time.strftime('%Y-%m-%d', time.localtime(os.path.getmtime(path))))
     except Exception as e:  # noqa: BLE001
@@ -143,6 +143,13 @@ def whole(v, default=0):
         return int(float(v))
     except (TypeError, ValueError, OverflowError):      # OverflowError: "inf" and "1e999" are numbers to float()
         return default
+
+
+def year_of_set(row):
+    """The year of a sets.csv row, or 0. The page takes 1949 to 2100 (catYear()) and drops a list row outside that:
+    without this one set with a wrong year would take every part first seen in it (the commonest ones) off the lists."""
+    y = whole(row.get('year'))
+    return y if 1949 <= y <= 2100 else 0
 
 
 def natural(v):
@@ -291,11 +298,10 @@ def main():
         merged = {}
         for p in fig_parts.get(rb, []):
             key = (p['part_num'], p['color_id'])
-            img = p.get('img_url') or ''
             if key in merged:
                 merged[key][2] += whole(p.get('quantity'), 1)
             else:
-                merged[key] = [p['part_num'], p['color_id'], whole(p.get('quantity'), 1), img[len(IMG_BASE):] if img.startswith(IMG_BASE) else '']
+                merged[key] = [p['part_num'], p['color_id'], whole(p.get('quantity'), 1), media_path(p.get('img_url'))]
         plist = sorted(merged.values(), key=lambda p: (body_order(p[0]), p[0], p[1]))[:100]
         for p in plist:
             sh['colors'][p[1]] = clean_name(colors.get(p[1], ''), 60)
@@ -304,9 +310,9 @@ def main():
         for f in cands[ext]:
             for sn, qty in fig_sets.get(f, {}).items():
                 own[sn] = own.get(sn, 0) + qty
-        for sn, qty in sorted(own.items(), key=lambda kv: (whole(sets[kv[0]].get('year')), kv[0])):
+        for sn, qty in sorted(own.items(), key=lambda kv: (year_of_set(sets[kv[0]]), kv[0])):
             s = sets[sn]
-            slist.append([sn, clean_name(s['name'], 120), whole(s.get('year')), qty])
+            slist.append([sn, clean_name(s['name'], 120), year_of_set(s), qty])
         years = [s[2] for s in slist if s[2]]
         # the theme most of its sets belong to; on a tie, the earliest set's
         tally = {}
@@ -343,7 +349,7 @@ def main():
         if re.match(r'\d{8}', key) and not any(re.match(r'\d{1,7}-[1-9]\d?$', b) for b in bls):
             skipped['barcode'] += 1
             continue
-        if not re.match(KEY_OK, key):
+        if not re.fullmatch(KEY_OK, key):      # fullmatch: with match() a line break at the end would get through
             skipped['odd number'] += 1
             continue
         other = [b for b in bls if re.search(r'-\d+$', b) and b != key and re.match(KEY_OK, b)]
@@ -383,7 +389,7 @@ def main():
             else:
                 rows[no or f] = [no, clean_name(fig_row[shown]['name'], 200), qty, media_path(fig_row[shown].get('img_url'))]
         flist = sorted(rows.values(), key=lambda r: (r[1].lower(), r[0]))
-        rec = {'name': clean_name(s['name'], 200), 'year': whole(s.get('year')), 'theme': theme_name(s.get('theme_id', '')),
+        rec = {'name': clean_name(s['name'], 200), 'year': year_of_set(s), 'theme': theme_name(s.get('theme_id', '')),
                'np': max(0, whole(s.get('num_parts'))), 'figs': flist[:SET_FIGS_MAX]}
         if len(flist) > SET_FIGS_MAX:
             rec['nfigs'] = len(flist)
@@ -508,7 +514,7 @@ def main():
             odd_parts += 1
             continue
         per_color.sort()      # the colour found in the most sets first
-        years = [y for y in (whole(sets[sn].get('year')) for sn in in_sets) if y]
+        years = [y for y in (year_of_set(sets[sn]) for sn in in_sets) if y]
         part_rows.append({'id': pn, 'name': clean_name(part_name[pn], 200), 'cat': cat_name.get(part_cat.get(pn, ''), ''),
                           'y0': min(years) if years else 0, 'y1': max(years) if years else 0, 'ns': len(in_sets),
                           'col': [c[3] for c in per_color], 'ci': [part_img_code(c[4], pn, c[3]) for c in per_color]})
@@ -559,17 +565,24 @@ def main():
     except Exception:  # noqa: BLE001
         before, sets_before = 0, 0
     # meta.json has no line for the parts: how many the search lists held is read from their own index. Half of
-    # inventory_parts still gives every figure a (shorter) parts list and 39,811 parts, so only this comparison notices
+    # inventory_parts still gives all figures but one a (shorter) parts list and 39,811 parts: only the number of parts
+    # gives it away, by this comparison and, when there is nothing to compare with, by MIN_PARTS
     try:
         with open(os.path.join(OUT_DIR, 'browse', 'index.json'), encoding='utf-8') as f:
             parts_before = whole(json.load(f)['part']['n'])
     except Exception:  # noqa: BLE001
         parts_before = 0
     no_parts, no_sets = sum(1 for f in figs if not f['parts']), sum(1 for f in figs if not f['sets'])
+    # a themes.csv or part_categories.csv that holds only part of its rows leaves names empty, not rows out
+    no_theme, sets_no_theme = sum(1 for f in figs if not f['theme']), sum(1 for r in set_rows if not r['theme'])
+    parts_no_cat = sum(1 for r in part_rows if not r['cat'])
     thin = [why for bad, why in (
         (total < before * 0.9, '%d figures, %d before' % (total, before)),
         (no_parts > total * 0.05, '%d figures without a parts list' % no_parts),
         (no_sets > total * 0.1, '%d figures without a set' % no_sets),
+        (no_theme > total * 0.05, '%d figures without a theme' % no_theme),
+        (sets_no_theme > len(set_rows) * 0.05, '%d sets without a theme' % sets_no_theme),
+        (parts_no_cat > len(part_rows) * 0.05, '%d parts without a category' % parts_no_cat),
         (total_sets < max(MIN_SETS, sets_before * 0.9), '%d sets, %d before' % (total_sets, sets_before)),
         (len(set_bl) < MIN_SET_BL, 'only %d sets have a BrickLink number' % len(set_bl)),
         (len(part_rows) < max(MIN_PARTS, parts_before * 0.9), '%d parts in the search lists, %d before' % (len(part_rows), parts_before))) if bad]
