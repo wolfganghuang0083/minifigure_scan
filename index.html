@@ -148,9 +148,10 @@ dialog:not([open]){display:none}
 .section-title:focus{outline:none}
 .card{background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:14px}
 .match{display:grid; grid-template-columns:96px minmax(0,1fr); gap:14px; align-items:start}
-.thumb,.pic{display:grid; place-items:center; overflow:hidden; background:#fff; border:1px solid var(--line)}
+.thumb,.pic{display:grid; place-items:center; position:relative; overflow:hidden; background:#fff; border:1px solid var(--line)}
 .thumb{width:96px; height:96px; border-radius:12px; flex:none}
-.thumb img,.pic img{max-width:100%; max-height:100%; object-fit:contain; display:block}
+/* 圖片貼著框的四邊、整張放進去：留在格線裡的話那一列會被高的圖撐開，人偶的腳會被裁掉 */
+.thumb img,.pic img{position:absolute; inset:0; width:100%; height:100%; object-fit:contain}
 .thumb.sm{width:56px; height:56px; border-radius:10px}
 .thumb.ph,.pic.ph{background:var(--surface-2); color:var(--ink-2)}
 .thumb.ph svg{width:45%; height:45%; opacity:.7}
@@ -304,7 +305,7 @@ select.sel{min-height:44px; border-radius:10px; border:1px solid var(--field-lin
 .hist button:focus-visible{outline:3px solid var(--accent); outline-offset:2px; border-radius:10px}
 .hist .nm{display:block; font-size:15px; font-weight:600; overflow-wrap:anywhere; line-height:1.35}
 .hist .sub{display:block; font-size:13px; color:var(--ink-2); overflow-wrap:anywhere}
-.hist .thumb img{width:100%; height:100%; max-width:none; max-height:none; object-fit:cover}
+.hist .thumb img{object-fit:cover}
 
 /* 搜尋 */
 /* 這一頁的控制項比別頁多縮進 4px（左右各 20px），下面的格子反而往外多伸 12px：照片排得滿，上面留白多 */
@@ -410,7 +411,6 @@ select.sel{min-height:44px; border-radius:10px; border:1px solid var(--field-lin
 .cell{all:unset; box-sizing:border-box; cursor:pointer; position:relative; display:block; min-width:0; border-radius:6px; color:var(--ink)}
 .cell:focus-visible{outline:3px solid var(--accent); outline-offset:-3px}
 .cell .pic{width:100%; aspect-ratio:1; border:0; border-radius:6px}
-.cell .pic img{width:100%; height:100%}
 .cell .pic.ph svg{width:36%; opacity:.7}
 .cell .own{position:absolute; top:6px; right:6px; min-width:22px; height:22px; padding:0 6px; border-radius:11px; display:grid; place-items:center; background:var(--accent); color:var(--accent-ink); font-size:12px; font-weight:700; box-shadow:0 0 0 2px #fff}
 .sgrid.list .cell{display:grid; grid-template-columns:56px minmax(0,1fr) auto; gap:10px; align-items:center; min-height:64px; margin:0 12px; padding:4px 0}
@@ -433,7 +433,6 @@ select.sel{min-height:44px; border-radius:10px; border:1px solid var(--field-lin
 .pick .n{font-size:13px; color:var(--ink-2); font-variant-numeric:tabular-nums}
 .picks .help{padding:12px 0}
 .pic.big{width:240px; height:240px; max-width:100%; margin:0 auto; border-radius:12px}
-.pic.big img{width:100%; height:100%}
 .pic.big.ph svg{width:36%; opacity:.7}
 
 /* tab bar */
@@ -771,8 +770,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       <p>能認出哪些款式由 Brickognize 的資料庫決定，剛上市的新品可能要等它更新。</p>
       <p>年份、主題、套組和零件清單來自 <a href="https://rebrickable.com/" target="_blank" rel="noopener noreferrer">Rebrickable</a> 的公開資料，已經放在這個網站裡。用編號查詢時先查這些檔案：查不到的話，打的字不會傳到別的網站；查到之後和辨識結果一樣，下面說的圖片和開價才會去讀。</p>
       <p>辨識結果和其他候選的縮圖（加入收藏後，收藏裡用的也是同一張）是辨識服務給的網址，直接向它放圖片的主機讀取（不帶來源網址）：目前是 Google 的雲端儲存 storage.googleapis.com，程式也接受 BrickLink 的 img.bricklink.com。那台主機看得到你的 IP 位址，以及畫面上是哪幾款。</p>
-      <p>完整資料裡的零件和人偶圖片，以及用編號查到的那一款的圖片直接向 Rebrickable 的圖片主機讀取（不帶來源網址）；它看得到你的 IP 位址，以及畫面上是哪一款。</p>
-      <p>「搜尋」頁的清單同樣是這個網站自己的檔案，打的字和選的條件不會傳到別的網站；格子裡的小圖和上面那些圖片是同一種讀法，Rebrickable 的圖片主機看得到你的 IP 位址，以及畫面上列的是哪些款式。</p>
+      <p>完整資料裡的零件和人偶圖片，以及用編號查到的那一款的圖片直接向 Rebrickable 的圖片主機讀取（不帶來源網址）；它看得到你的 IP 位址，以及畫面上是哪一款。Rebrickable 還沒有圖的人偶，改向上一段說的 Google 雲端儲存讀取辨識服務的圖。</p>
+      <p>「搜尋」頁的清單同樣是這個網站自己的檔案，打的字和選的條件不會傳到別的網站；格子裡的小圖和上面那些圖片是同一種讀法，那兩台圖片主機看得到你的 IP 位址，以及畫面上列的是哪些款式。</p>
       <p>台灣賣場的開價來自 <a href="https://biggo.com.tw/" target="_blank" rel="noopener noreferrer">BigGo 比價</a>：辨識出人偶或套組、用編號查到一款，或打開一筆掃描紀錄後，網頁會把編號（不含照片）傳給它查。那是賣家現在的開價，不是成交價，資料也不多；按「看開價」時，商品縮圖直接向 BigGo 和賣場（蝦皮、Yahoo 拍賣、iOPEN Mall、樂天市場）的圖片主機讀取，它們看得到你的 IP 位址。BigGo 沒有正式開放這個查詢，哪天讀不到時只會剩下連結。不想查可以在上面關掉。</p>
       <p>成交價的資料在 BrickLink，沒有開放給這類網頁取用，所以只附連結；另外附蝦皮、露天、Yahoo 拍賣的搜尋連結。</p>
       <p>這是玩家自製的工具，與 LEGO 集團無關，也未獲其贊助或認可。LEGO® 是 LEGO 集團的商標。</p>
@@ -1676,6 +1675,9 @@ function setShard(id) {
 function mediaUrl(p) { return typeof p === 'string' && /^[A-Za-z0-9._\/-]{1,200}$/.test(p) && p.indexOf('..') < 0 ? imgUrl('https://cdn.rebrickable.com/media/' + p) : ''; }
 // 小格子用的小張版本：那台主機每張圖都另有一張 250 px 的，原圖一張是它的二三十倍大。parts/elements/ 底下的本來就小，照原樣用
 function thumbUrl(p) { const u = mediaUrl(p); return u && p.indexOf('parts/elements/') !== 0 ? mediaUrl('thumbs/' + p + '/250x250p.jpg') || u : u; }
+// 目錄裡沒有圖的人偶（多半是剛出的，2026 年的約三成）：改用辨識服務的圖庫，那裡用 BrickLink 編號放圖，掃描結果的縮圖也是同一份。那裡也沒有的才顯示佔位圖示。
+// 套組和零件不這樣做：抽樣查過，目錄沒有圖的在那裡多半也沒有
+function figShot(id) { return typeof id === 'string' && KEY_OK.test(id) ? imgUrl('https://storage.googleapis.com/brickognize-static/thumbnails/v5.0/fig/' + id + '/0.webp') : ''; }
 function catYear(v) { const y = Math.round(num(v)); return y >= 1949 && y <= 2100 ? y : 0; }
 function cleanFig(id, f, d) {
   if (!f || typeof f !== 'object') return null;
@@ -1699,7 +1701,7 @@ function cleanFig(id, f, d) {
   }).filter(Boolean);
   const ns = Math.round(num(f.nsets));
   return {
-    id, name: line(f.name, 200), img: mediaUrl(f.img), year: catYear(f.year), theme: line(f.theme, 120), parts, sets,
+    id, name: line(f.name, 200), img: mediaUrl(f.img) || figShot(id), year: catYear(f.year), theme: line(f.theme, 120), parts, sets,
     nsets: isFinite(ns) && ns > sets.length ? Math.min(99999, ns) : sets.length,
     rb: typeof f.rb === 'string' && /^fig-\d{1,8}$/.test(f.rb) ? f.rb : ''
   };
@@ -1710,7 +1712,7 @@ function cleanSet(id, st) {
     if (!Array.isArray(g)) return null;
     const no = line(g[0], 40).toLowerCase(), nm = line(g[1], 200), q = Math.round(num(g[2]));
     if (!no && !nm) return null;
-    return { id: KEY_OK.test(no) ? no : '', name: nm || no, qty: isFinite(q) && q > 1 ? Math.min(999, q) : 1, img: thumbUrl(g[3]) };
+    return { id: KEY_OK.test(no) ? no : '', name: nm || no, qty: isFinite(q) && q > 1 ? Math.min(999, q) : 1, img: thumbUrl(g[3]) || figShot(no) };
   }).filter(Boolean);
   const np = Math.round(num(st.np)), nf = Math.round(num(st.nfigs)), bl = line(st.bl, 40).toLowerCase(), rb = line(st.rb, 40), blx = line(st.blx, 40).toLowerCase();
   return {
@@ -2802,7 +2804,7 @@ function sTake(K, f, d) {
     if (!(part ? S_PART : KEY_OK).test(one) || K.ids[one]) continue;
     if (!none && (year < f.lo || year > f.hi || year < K.min || year > K.max)) continue;
     const t = typeof tix[i] === 'number' ? tnames[tix[i]] || '' : '', name = line(names[i], 200) || id;
-    // seq：預設的順序（新到舊，同一年依編號）。總表裡檔案是新到舊，檔案裡也照這個順序排好了
+    // seq：預設的順序（新到舊；同一年依編號，套組和零件有圖的在前）。總表裡檔案是新到舊，檔案裡也照這個順序排好了
     const r = { id, key, name, year, seq: f.i * 1e5 + i, txt: '', sn: '', nk: '' };
     if (part) {
       r.cat = t; r.y1 = Math.max(year, catYear(y1s[i])); r.ns = sCount(nss[i]); r.col = []; r.ci = [];
@@ -2982,7 +2984,7 @@ function sHueAt(r, st) {
 }
 // 一格。人偶和套組是連結（開那一款的完整卡片），零件是按鈕（開零件的視窗）。格狀的只有圖：編號和名稱放在 aria-label（螢幕閱讀器）和 title（滑鼠停在上面）
 function sCellHtml(r, kind, st, own) {
-  const part = kind === 'part', k = part ? sHueAt(r, st) : 0, img = part ? thumbUrl(partImg(r.ci[k], r.id, r.col[k])) : thumbUrl(r.img);
+  const part = kind === 'part', k = part ? sHueAt(r, st) : 0, img = part ? thumbUrl(partImg(r.ci[k], r.id, r.col[k])) : thumbUrl(r.img) || (kind === 'fig' ? figShot(r.key) : '');
   const qty = own.get(r.key) || (r.ak && own.get(r.ak)) || 0, yrs = part ? sSpan(r.year, r.y1) : r.year ? String(r.year) : '';
   const badge = qty ? '<span class="own" aria-hidden="true">' + qty + '</span>' : '', have = qty ? '，收藏裡有 ' + qty + ' 個' : '';
   const open = part ? '<button class="cell" type="button" data-act="s-part" data-id="' + esc(r.id) + '"' : '<a class="cell" href="#find=' + encodeURIComponent(r.key) + '" data-id="' + esc(r.key) + '"';

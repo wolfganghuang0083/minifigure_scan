@@ -423,13 +423,14 @@ def main():
     browse = {}      # file name -> its contents
     summary = {'v': 1}
 
-    def columns(kind, rows, year_of, cols, tables):
+    def columns(kind, rows, year_of, cols, tables, bare=lambda r: False):
         """Split rows over the list files and note what index.json says about them. cols: (name, value of a row);
-        tables: (column, name in the file, how a value is written in the table) for columns that hold an index into a table of their own file."""
+        tables: (column, name in the file, how a value is written in the table) for columns that hold an index into a table of their own file;
+        bare: rows without a picture, which come after the others of their year (the page's first screen is the top of the newest year)."""
         by_file, years = {}, {}
         # the number itself comes last in every key: natural() cannot tell pln010 from pln0010, and without it their order
         # would follow the row order of the source files (and, for the tables below, change from one run to the next)
-        for row in sorted(rows, key=lambda r: (-year_of(r), natural(r['id']), r['id'])):
+        for row in sorted(rows, key=lambda r: (-year_of(r), bare(r), natural(r['id']), r['id'])):
             by_file.setdefault(browse_file(year_of(row)), []).append(row)
             years[year_of(row)] = years.get(year_of(row), 0) + 1
         order = sorted(by_file, key=lambda n: (n == '0', -int(n.rstrip('s'))))      # newest first, the ones without a year last
@@ -456,6 +457,7 @@ def main():
 
     fig_rows = [{'id': ext, 'name': f['name'], 'year': f['year'], 'theme': f['theme'], 'np': sum(p[2] for p in f['parts']),
                  'ns': f['nsets'], 'img': f.get('img', '')} for sh in shards.values() for ext, f in sh['figs'].items()]
+    # figures stay in plain number order: for one without a picture here the page shows the recognition service's
     columns('fig', fig_rows, lambda r: r['year'], [
         ('id', lambda r, loc: r['id']), ('name', lambda r, loc: r['name']), ('year', lambda r, loc: r['year']),
         ('theme', lambda r, loc: loc['theme'][r['theme']]), ('np', lambda r, loc: r['np']), ('ns', lambda r, loc: r['ns']),
@@ -474,7 +476,7 @@ def main():
     columns('set', set_rows, lambda r: r['year'], [
         ('id', lambda r, loc: r['id']), ('alt', lambda r, loc: r['alt']), ('name', lambda r, loc: r['name']), ('year', lambda r, loc: r['year']),
         ('theme', lambda r, loc: loc['theme'][r['theme']]), ('np', lambda r, loc: r['np']), ('nf', lambda r, loc: r['nf']),
-        ('img', lambda r, loc: r['img'])], [('theme', 'themes', lambda v: v)])
+        ('img', lambda r, loc: r['img'])], [('theme', 'themes', lambda v: v)], lambda r: not r['img'])
     summary['set']['themes'] = [[k, v] for k, v in sorted(tally(set_rows, 'theme').items()) if k]
 
     # parts: the years are those of the sets a part is in, directly or inside a figure of the set
@@ -514,7 +516,7 @@ def main():
         ('id', lambda r, loc: r['id']), ('name', lambda r, loc: r['name']), ('cat', lambda r, loc: loc['cat'][r['cat']]),
         ('y0', lambda r, loc: r['y0']), ('y1', lambda r, loc: r['y1']), ('ns', lambda r, loc: r['ns']),
         ('col', lambda r, loc: [loc['col'][c] for c in r['col']]), ('ci', lambda r, loc: r['ci'])],
-        [('cat', 'cats', lambda v: v), ('col', 'cols', color_entry)])
+        [('cat', 'cats', lambda v: v), ('col', 'cols', color_entry)], lambda r: not r['ci'][0])
     summary['part']['cats'] = [[k, v] for k, v in sorted(tally(part_rows, 'cat').items()) if k]
     summary['part']['colors'] = [color_entry(c) + [n] for c, n in sorted(tally(part_rows, 'col').items(), key=lambda kv: whole(kv[0]))]
     browse['index'] = summary
