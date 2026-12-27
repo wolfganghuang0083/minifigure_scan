@@ -20,7 +20,7 @@
   --good:#0b7a34; --warn:#8a5200; --low:#b3261e; --danger:#b3261e;
   --series-1:#257de0;
   --stage:#0e1014; --stage-ink:#f3f4f6;
-  --radius:14px; --tab-h:58px;
+  --radius:14px; --tab-h:58px; --scan:64px;      /* --scan：分頁列中間那顆圓的掃描鈕的直徑，有一半凸出在列的上面 */
   --safe-b: env(safe-area-inset-bottom, 0px);
 }
 @media (prefers-color-scheme: dark){
@@ -32,11 +32,11 @@
   }
 }
 *{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%; scroll-padding-bottom:calc(var(--tab-h) + var(--safe-b) + 16px)}
+html{-webkit-text-size-adjust:100%; scroll-padding-bottom:calc(var(--tab-h) + var(--scan) / 2 + var(--safe-b) + 16px)}
 body{
   margin:0; background:var(--bg); color:var(--ink);
   font:16px/1.5 system-ui,-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;
-  padding-bottom:calc(var(--tab-h) + var(--safe-b) + 16px);
+  padding-bottom:calc(var(--tab-h) + var(--scan) / 2 + var(--safe-b) + 16px);      /* 捲到底時，最後的內容要整個露在凸出來的掃描鈕上面 */
   -webkit-tap-highlight-color:transparent;
 }
 h1,h2,h3,p{margin:0}
@@ -50,8 +50,10 @@ dialog:not([open]){display:none}
 .wrap{max-width:720px; margin:0 auto; padding:0 16px}
 
 /* header */
-.top{display:flex; align-items:center; gap:10px; padding:14px 0 10px}
-.top h1{font-size:19px; font-weight:700; letter-spacing:.01em; flex:1}
+/* 標題放正中間：左邊留一格和右邊的設定按鈕一樣寬的空位 */
+.top{display:grid; grid-template-columns:44px minmax(0,1fr) 44px; align-items:center; gap:10px; padding:6px 0}
+.top .icon-btn{grid-column:3}
+.top h1{grid-column:2; grid-row:1; font-size:20px; font-weight:700; letter-spacing:.01em; text-align:center; overflow-wrap:anywhere}
 .top h1:focus{outline:none}
 .icon-btn{
   width:44px; height:44px; border-radius:12px; border:1px solid var(--line); background:var(--surface);
@@ -77,8 +79,8 @@ dialog:not([open]){display:none}
 }
 .stage :focus-visible{outline-color:#fff}
 .stage[data-state="live"]{aspect-ratio:3/4; max-height:60vh}
-/* 相機畫面的高度要讓快門鈕留在分頁列上方：頁首 68 + 快門列 84 + 間距 9 + 分頁列 + 安全區 */
-@supports (height:100dvh){ .stage[data-state="live"]{max-height:max(96px, min(60vh, calc(100dvh - 161px - var(--tab-h) - var(--safe-b))))} }
+/* 相機畫面的高度要讓快門鈕留在分頁列上方，也不被凸出來的掃描鈕蓋到：頁首 56 + 快門列 84 + 間距 9 + 半顆掃描鈕 + 分頁列 + 安全區 */
+@supports (height:100dvh){ .stage[data-state="live"]{max-height:max(96px, min(60vh, calc(100dvh - 149px - var(--scan) / 2 - var(--tab-h) - var(--safe-b))))} }
 @media (min-width:600px){ .stage[data-state="live"]{aspect-ratio:4/3} }
 .stage video{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:none}
 .stage[data-state="live"] video{display:block}
@@ -304,12 +306,143 @@ select.sel{min-height:44px; border-radius:10px; border:1px solid var(--field-lin
 .hist .sub{display:block; font-size:13px; color:var(--ink-2); overflow-wrap:anywhere}
 .hist .thumb img{width:100%; height:100%; max-width:none; max-height:none; object-fit:cover}
 
+/* 搜尋 */
+/* 這一頁的控制項比別頁多縮進 4px（左右各 20px），下面的格子反而往外多伸 12px：照片排得滿，上面留白多 */
+#view-search{padding:0 4px}
+/* 最上面那一條：放大鏡、打字的格子、「目錄 ⇄ 收藏」和「篩選」都在同一個圓角框裡 */
+.spill{display:flex; align-items:center; height:52px; padding-right:3px; border:1px solid var(--field-line); border-radius:26px; background:var(--surface)}
+.spill label{flex:none; width:42px; height:44px; display:grid; place-items:center; color:var(--ink-2)}
+.spill label svg{width:20px; height:20px}
+#sQ{flex:1; min-width:0; height:44px; margin:0; padding:0; border:0; border-radius:0; background:none; font-size:16px; -webkit-appearance:none; appearance:none}
+/* 在格子裡打字時，焦點外框畫在整個圓角框上 */
+@supports selector(:has(a)){
+  #sQ:focus-visible{outline:none}
+  .spill:has(#sQ:focus-visible){outline:3px solid var(--accent); outline-offset:2px}
+}
+.sscope{all:unset; box-sizing:border-box; cursor:pointer; flex:none; height:44px; padding:0 8px 0 6px; display:inline-flex; align-items:center; gap:4px; border-radius:22px; font-size:14px; font-weight:600; white-space:nowrap}
+.sscope svg{width:16px; height:16px}
+.sdiv{flex:none; width:1px; height:24px; background:var(--line)}
+/* 只有圖示的按鈕（篩選、排序方向、格狀／清單）：不畫框，按得到的範圍一樣是 44px */
+.sbtn{all:unset; box-sizing:border-box; cursor:pointer; flex:none; position:relative; width:44px; height:44px; display:grid; place-items:center; border-radius:22px}
+.sbtn svg{width:22px; height:22px}
+.sscope:focus-visible,.sbtn:focus-visible{outline:3px solid var(--accent); outline-offset:-3px}
+.sscope:disabled,.sbtn:disabled{opacity:.45; cursor:not-allowed}
+/* 篩選收起來、裡面還選著條件的時候，圖示右上角多一個點 */
+.sdot{position:absolute; top:9px; right:8px; width:9px; height:9px; border-radius:50%; background:var(--accent); box-shadow:0 0 0 2px var(--surface)}
+/* 人偶／套組／零件：三個字平均分開，選到的是深色、底下一小段粗線，其餘是灰的 */
+.skinds{display:grid; grid-template-columns:repeat(3,1fr); border-bottom:1px solid var(--line)}
+.skind{position:relative; display:flex; justify-content:center}
+.skind input{position:absolute; opacity:0; inset:0; margin:0; cursor:pointer; width:100%; height:100%}
+.skind span{display:flex; align-items:center; height:47px; margin-bottom:-1px; border-bottom:3px solid transparent; font-size:16px; font-weight:500; color:var(--ink-2)}
+.skind input:checked + span{color:var(--ink); border-bottom-color:var(--ink)}
+.skind input:focus-visible + span{outline:3px solid var(--accent); outline-offset:2px}
+/* 年份：每一年一根長條，直接站在滑桿那條線上。把手停在最兩邊時，中心離框的邊緣是 --in（程式裡的 S_IN 是同一個數字） */
+.srange{--in:12px; position:relative; height:46px; margin-top:4px; touch-action:pan-y; cursor:pointer; -webkit-user-select:none; user-select:none}
+.srange::before,.srange .fill{content:""; position:absolute; top:32px; height:6px; border-radius:3px}
+.srange::before{left:var(--in); right:var(--in); background:var(--line)}
+.srange .fill{background:var(--accent)}
+/* 長條的中心要對到把手停在那一年的位置：整排比那條線左右各多出半格（--n 是有幾根） */
+.shist{position:absolute; top:12px; height:20px; left:max(0px, calc(var(--in) - (100% - 2 * var(--in)) / (2 * (var(--n) - 1)))); right:max(0px, calc(var(--in) - (100% - 2 * var(--in)) / (2 * (var(--n) - 1)))); display:flex; align-items:flex-end; gap:1px}
+.shist i{flex:1; min-width:0; min-height:1px; border-radius:1px 1px 0 0; background:var(--field-line); opacity:.45}
+.shist i.on{background:var(--accent); opacity:1}
+.shist i.z{visibility:hidden}
+/* 兩條滑桿疊在一起，本身不收手指和滑鼠（由外面那一層 #sRange 接手），鍵盤和螢幕閱讀器照常用 */
+.srange input{position:absolute; left:calc(var(--in) - 9px); top:26px; width:calc(100% - 2 * var(--in) + 18px); height:18px; margin:0; padding:0; background:none; -webkit-appearance:none; appearance:none; pointer-events:none}
+.srange input:focus-visible{outline:none}
+.srange input::-webkit-slider-runnable-track{height:18px; background:none}
+.srange input::-webkit-slider-thumb{-webkit-appearance:none; box-sizing:border-box; width:18px; height:18px; border-radius:50%; border:2px solid var(--surface); background:var(--accent); box-shadow:0 1px 3px rgba(0,0,0,.35)}
+.srange input::-moz-range-track{background:none}
+.srange input::-moz-range-thumb{box-sizing:border-box; width:18px; height:18px; border-radius:50%; border:2px solid var(--surface); background:var(--accent); box-shadow:0 1px 3px rgba(0,0,0,.35)}
+/* 焦點外框畫在把手上（整條滑桿的外框會蓋住另一個把手）。用陰影畫：各家瀏覽器的把手都吃陰影，外框線不一定 */
+.srange input:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 2px var(--bg), 0 0 0 5px var(--accent)}
+.srange input:focus-visible::-moz-range-thumb{box-shadow:0 0 0 2px var(--bg), 0 0 0 5px var(--accent)}
+/* 選的年份：只有範圍拉窄的時候才有字；那一行的高度一直留著，字出現時下面的東西不會跳 */
+.syears{height:14px; margin-top:-4px; font-size:12px; line-height:14px; text-align:right; color:var(--ink-2); font-variant-numeric:tabular-nums}
+/* 一列往旁邊捲的篩選鈕：左邊拉到螢幕邊緣（捲的時候不會在頁面邊距的地方被切掉），右邊淡出；最右邊那顆圓的不跟著捲 */
+.srow{display:flex; align-items:center}
+.schips{flex:1; min-width:0; display:flex; gap:6px; overflow-x:auto; margin-left:-20px; padding:0 30px 0 20px; -webkit-overflow-scrolling:touch;
+  -webkit-mask-image:linear-gradient(to right, #000 calc(100% - 30px), transparent); mask-image:linear-gradient(to right, #000 calc(100% - 30px), transparent)}
+@media (hover:hover) and (pointer:fine){ .schips{scrollbar-width:thin} }      /* 用滑鼠的要有捲軸可以拉；手機的捲軸本來就不佔位置 */
+/* 一顆篩選鈕：看起來是 34px 高的膠囊，按得到的範圍是整列的 44px；焦點外框畫在膠囊上，才不會被這一列切掉 */
+.schip{all:unset; box-sizing:border-box; cursor:pointer; flex:none; height:44px; display:inline-flex; align-items:center}
+.schip .b{display:inline-flex; align-items:baseline; gap:7px; height:34px; padding:0 15px; border-radius:17px; background:var(--surface-2); font-size:15px; line-height:34px; white-space:nowrap}
+.schip .n{font-size:13px; color:var(--ink-2)}
+.schip[aria-pressed="true"] .b{background:var(--accent); color:var(--accent-ink)}
+.schip[aria-pressed="true"] .n{color:inherit; opacity:.8}
+.schip.clr .b{padding:0 12px; border:1px solid var(--field-line); background:none; font-size:14px; line-height:32px; color:var(--ink-2)}
+.schip:focus-visible .b{outline:3px solid var(--accent); outline-offset:2px}
+.sround{all:unset; box-sizing:border-box; cursor:pointer; flex:none; width:44px; height:44px; margin-right:-6px; display:grid; place-items:center; color:var(--ink-2)}
+.sround span{width:30px; height:30px; border-radius:50%; border:1px solid var(--field-line); display:grid; place-items:center}
+.sround svg{width:16px; height:16px}
+.sround:focus-visible span{outline:3px solid var(--accent); outline-offset:2px}
+.dot{width:14px; height:14px; border-radius:50%; border:1px solid var(--field-line); flex:none}
+.hues .tab{gap:6px}
+/* 一個零件的顏色：最多的有八十種，全部攤開的話「加入收藏」要捲好幾頁才看得到，所以只露出四排多一點，其餘在這一塊裡面捲。內距是留給焦點外框的 */
+.hues{position:relative; max-height:240px; overflow-y:auto; padding:5px; margin:5px -5px -5px; -webkit-overflow-scrolling:touch}
+/* 排序那一列：「排序」兩個字、現在照什麼排（原生的選單，不畫框，右邊一個小三角）、方向；最右邊是換格狀／清單 */
+.ssort{display:flex; align-items:center; min-height:44px}
+.ssort label{margin-right:6px; font-size:14px; color:var(--ink-2); white-space:nowrap}
+.ssel{position:relative; display:inline-flex; min-width:0}
+.ssel::after{content:""; position:absolute; right:7px; top:50%; margin-top:-2px; border:5px solid transparent; border-bottom-width:0; border-top-color:var(--ink-2); pointer-events:none}
+#sSort{-webkit-appearance:none; appearance:none; width:136px; min-width:0; max-width:100%; height:44px; margin:0; padding:0 26px 0 2px; border:0; border-radius:8px; background:none; font-size:17px; cursor:pointer}
+.ssort .sview{margin-left:auto; margin-right:-11px}
+/* 讀取進度和讀不到的訊息：沒有字的時候不佔位置 */
+.smsg{display:flex; flex-wrap:wrap; align-items:center; gap:2px 10px; font-size:14px; color:var(--ink-2)}
+.smsg p{flex:1 1 auto; padding:4px 0}
+.smsg p:empty{display:none}
+.smsg .btn{flex:none}
+#sResults{margin-top:4px}
+#sResults.stale{opacity:.5}
+.sgrid{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; margin:0 -12px}
+@media (min-width:521px){ .sgrid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))} }
+.sgrid.list{grid-template-columns:minmax(0,1fr)}
+/* 一組的標題：箭頭、大字的年份（或主題、分類）、灰色小字的款數。第一組的小字寫的是整份清單（前 500 筆，共幾款） */
+.sg{grid-column:1 / -1; margin-bottom:-7px; font-size:inherit; font-weight:400}
+.sg > *{all:unset; box-sizing:border-box; width:100%; min-height:44px; padding:0 6px 0 2px; display:flex; align-items:center; gap:4px}
+.sg > span{padding-left:12px}
+.sg button{cursor:pointer}
+.sg button:focus-visible{outline:3px solid var(--accent); outline-offset:-3px; border-radius:8px}
+.sg svg{width:20px; height:20px; flex:none; color:var(--ink-2)}
+.sg [aria-expanded="false"] svg{transform:rotate(-90deg)}
+.sg .nm{min-width:0; font-size:18px; line-height:1.3; overflow-wrap:anywhere}
+.sg .n{flex:none; margin-left:4px; font-size:13px; color:var(--ink-2); white-space:nowrap}
+/* 格狀的一格只有圖：白底、正方形（圖片晚到時格子不會跳）；編號和名稱在 aria-label 和 title 裡 */
+.cell{all:unset; box-sizing:border-box; cursor:pointer; position:relative; display:block; min-width:0; border-radius:6px; color:var(--ink)}
+.cell:focus-visible{outline:3px solid var(--accent); outline-offset:-3px}
+.cell .pic{width:100%; aspect-ratio:1; border:0; border-radius:6px}
+.cell .pic img{width:100%; height:100%}
+.cell .pic.ph svg{width:36%; opacity:.7}
+.cell .own{position:absolute; top:6px; right:6px; min-width:22px; height:22px; padding:0 6px; border-radius:11px; display:grid; place-items:center; background:var(--accent); color:var(--accent-ink); font-size:12px; font-weight:700; box-shadow:0 0 0 2px #fff}
+.sgrid.list .cell{display:grid; grid-template-columns:56px minmax(0,1fr) auto; gap:10px; align-items:center; min-height:64px; margin:0 12px; padding:4px 0}
+.sgrid.list .cell:focus-visible{outline-offset:2px}
+.sgrid.list .own{top:0; right:calc(100% - 60px); box-shadow:0 0 0 2px var(--bg)}      /* 靠著小圖的右上角；位數多的時候往左長，不蓋到名稱 */
+.cell .nm{display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; font-size:14px; font-weight:600; line-height:1.35; overflow-wrap:anywhere}
+.cell .sub{display:block; font-size:13px; color:var(--ink-2); overflow-wrap:anywhere}
+.cell .ct{font-size:13px; color:var(--ink-2); white-space:nowrap; font-variant-numeric:tabular-nums}
+.sfoot{display:grid; gap:8px; margin-top:14px}
+.sfoot:empty{display:none}
+.sfoot .note{margin-top:0; text-align:center}
+/* 主題、分類、顏色的完整清單：只有中間那一段會捲，篩選的格子和「完成」一直看得到 */
+#dlgPick .dlg{max-height:calc(100vh - 24px); max-height:calc(100dvh - 24px); grid-template-rows:auto auto minmax(0,1fr) auto}
+.picks{overflow-y:auto; overscroll-behavior:contain; min-height:132px; border-top:1px solid var(--line); border-bottom:1px solid var(--line)}
+.pick{display:grid; grid-template-columns:22px minmax(0,1fr) auto; gap:10px; align-items:center; min-height:44px; font-size:15px; cursor:pointer}
+.pick.sub{padding-left:22px; font-size:14px}
+.pick.hue{grid-template-columns:22px 14px minmax(0,1fr) auto}
+.pick input{width:22px; height:22px; margin:0; accent-color:var(--accent)}
+.pick .nm{overflow-wrap:anywhere; line-height:1.35}
+.pick .n{font-size:13px; color:var(--ink-2); font-variant-numeric:tabular-nums}
+.picks .help{padding:12px 0}
+.pic.big{width:240px; height:240px; max-width:100%; margin:0 auto; border-radius:12px}
+.pic.big img{width:100%; height:100%}
+.pic.big.ph svg{width:36%; opacity:.7}
+
 /* tab bar */
 .tabbar{
   position:fixed; left:0; right:0; bottom:0; z-index:20; background:var(--surface); border-top:1px solid var(--line);
   padding-bottom:var(--safe-b);
 }
-.tabbar ul{list-style:none; margin:0 auto; padding:0; display:grid; grid-template-columns:repeat(4,1fr); max-width:720px}
+.tabbar ul{list-style:none; margin:0 auto; padding:0; display:grid; grid-template-columns:repeat(5,1fr); max-width:720px}
+.tabbar li{position:relative}
 .tabbar a{
   height:var(--tab-h); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
   text-decoration:none; color:var(--ink-2); font-size:12px; font-weight:600;
@@ -317,6 +450,13 @@ select.sel{min-height:44px; border-radius:10px; border:1px solid var(--field-lin
 .tabbar a:focus-visible{outline-offset:-3px}
 .tabbar a svg{width:24px; height:24px}
 .tabbar a[aria-current="page"]{color:var(--accent)}
+/* 中間那顆圓的掃描鈕：圓心在分頁列的上緣，上半顆凸出去；沒有字，名稱在 aria-label。現在就在掃描頁時，底下多一小段線 */
+.tabbar a.scan{position:absolute; left:50%; top:0; width:var(--scan); height:var(--scan); margin:calc(var(--scan) / -2) 0 0 calc(var(--scan) / -2); border-radius:50%;
+  background:var(--accent); color:var(--accent-ink); box-shadow:0 4px 12px rgba(0,0,0,.28)}
+.tabbar a.scan:focus-visible{outline-offset:2px}
+.tabbar a.scan svg{width:32px; height:32px}
+.tabbar a.scan[aria-current="page"]{color:var(--accent-ink)}
+.tabbar a.scan[aria-current="page"]::after{content:""; position:absolute; left:50%; bottom:-13px; width:18px; height:3px; margin-left:-9px; border-radius:2px; background:var(--accent)}
 
 /* dialogs */
 dialog{
@@ -361,7 +501,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   #toastMsg{-webkit-line-clamp:4}                         /* 變窄了，多給一行 */
 }
 /* 手指剛按過最上面時，提示改放到下面，免得下一下按到它；下面沒有設定按鈕要讓，用回完整寬度 */
-.toast.low{top:auto; bottom:calc(var(--tab-h) + var(--safe-b) + 12px); right:12px; max-width:min(520px, calc(100vw - 24px))}
+.toast.low{top:auto; bottom:calc(var(--tab-h) + var(--scan) / 2 + var(--safe-b) + 12px); right:12px; max-width:min(520px, calc(100vw - 24px))}
 .toast button{all:unset; cursor:pointer; font-weight:700; color:#ffd84d; min-width:44px; min-height:44px; display:grid; place-items:center; white-space:nowrap; padding:0 6px; box-sizing:border-box}
 .toast button:focus-visible{outline:2px solid #ffd84d; border-radius:6px}
 /* 深色模式：深色的提示和卡片幾乎同色，會看成散在畫面上的字，所以反過來用淺色底 */
@@ -376,7 +516,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 <body>
 <div class="wrap">
   <header class="top">
-    <h1 id="viewTitle" tabindex="-1">掃描</h1>
+    <h1 id="viewTitle" tabindex="-1">搜尋</h1>
     <button class="icon-btn" type="button" data-act="settings" aria-label="設定">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.8 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.8H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 2.8-1.2V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.8h.1a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
     </button>
@@ -384,7 +524,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 
   <main>
     <!-- 掃描 -->
-    <section id="view-scan">
+    <section id="view-scan" hidden>
       <form class="find" id="formFind" role="search" novalidate>
         <input class="search" id="findQ" type="search" enterkeyhint="search" maxlength="60" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
           placeholder="例如 st003、75810" aria-label="用編號查詢人偶或套組">
@@ -426,9 +566,69 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
         <label class="chip"><input type="radio" name="mode" value="set"><span>套組</span></label>
       </div>
 
-      <p class="sr-only" id="sr" role="status" aria-live="polite"></p>
       <div id="results"></div>
       <input type="file" id="file" accept="image/*" hidden>
+    </section>
+
+    <!-- 搜尋 -->
+    <section id="view-search">
+      <form class="spill" id="formSearch" role="search" novalidate>
+        <label for="sQ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20.5 20.5 16 16"/></svg></label>
+        <input id="sQ" type="search" enterkeyhint="search" maxlength="60" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
+          placeholder="搜尋名稱或編號" aria-label="用名稱或編號搜尋目錄">
+        <button class="sscope" type="button" data-act="s-scope" aria-pressed="false" disabled>
+          <span>目錄</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/></svg>
+        </button>
+        <span class="sdiv" aria-hidden="true"></span>
+        <button class="sbtn" type="button" data-act="s-filters" aria-label="篩選" aria-expanded="true" aria-controls="sFilters" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h8M18 6h2M4 12h2M12 12h8M4 18h9M19 18h1"/><circle cx="15" cy="6" r="2.5"/><circle cx="9" cy="12" r="2.5"/><circle cx="16" cy="18" r="2.5"/></svg>
+          <span class="sdot" hidden></span>
+        </button>
+      </form>
+      <div class="skinds" id="sKinds" role="radiogroup" aria-label="要搜尋的類型">
+        <label class="skind"><input type="radio" name="skind" value="fig"><span>人偶</span></label>
+        <label class="skind"><input type="radio" name="skind" value="set"><span>套組</span></label>
+        <label class="skind"><input type="radio" name="skind" value="part"><span>零件</span></label>
+      </div>
+      <div id="sTools" hidden>
+        <div id="sFilters">
+          <div id="sYearBox" role="group" aria-labelledby="sYLbl">
+            <span class="sr-only" id="sYLbl">年份</span>
+            <div class="srange" id="sRange">
+              <div class="shist" id="sHist" aria-hidden="true"></div>
+              <span class="fill"></span>
+              <input type="range" id="sY0" step="1" aria-label="最早年份">
+              <input type="range" id="sY1" step="1" aria-label="最晚年份">
+            </div>
+            <p class="syears" id="sYears"></p>
+          </div>
+          <div class="srow" id="sThemes" role="group" aria-label="主題">
+            <div class="schips"></div>
+            <button class="sround" type="button" data-act="s-more" data-which="theme" aria-label="搜尋主題"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20.5 20.5 16 16"/></svg></span></button>
+          </div>
+          <div class="srow" id="sCats" role="group" aria-label="零件分類" hidden>
+            <div class="schips"></div>
+            <button class="sround" type="button" data-act="s-more" data-which="cat" aria-label="搜尋分類"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20.5 20.5 16 16"/></svg></span></button>
+          </div>
+          <div class="srow" id="sColors" role="group" aria-label="顏色" hidden>
+            <div class="schips"></div>
+            <button class="sround" type="button" data-act="s-more" data-which="color" aria-label="搜尋顏色"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20.5 20.5 16 16"/></svg></span></button>
+          </div>
+        </div>
+        <div class="ssort">
+          <label for="sSort">排序</label>
+          <span class="ssel"><select id="sSort"></select></span>
+          <button class="sbtn" type="button" data-act="s-dir">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>
+          </button>
+          <button class="sbtn sview" type="button" data-act="s-view"></button>
+        </div>
+      </div>
+      <div class="smsg">
+        <p id="sStatus" role="status"></p>
+        <button class="btn small" type="button" data-act="s-retry" hidden>再試一次</button>
+      </div>
+      <div id="sResults"></div>
     </section>
 
     <!-- 收藏 -->
@@ -463,13 +663,16 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 
 <nav class="tabbar" aria-label="主選單">
   <ul>
-    <li><a href="#scan" data-tab="scan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V6a2 2 0 0 1 2-2h2M17 4h2a2 2 0 0 1 2 2v2M21 16v2a2 2 0 0 1-2 2h-2M7 20H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3.5"/></svg>掃描</a></li>
-    <li><a href="#collection" data-tab="collection"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg>收藏</a></li>
-    <li><a href="#stats" data-tab="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg>統計</a></li>
     <li><a href="#history" data-tab="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>紀錄</a></li>
+    <li><a href="#stats" data-tab="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg>統計</a></li>
+    <li><a class="scan" href="#scan" data-tab="scan" data-act="scan-tab" aria-label="掃描"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l1.5-2.5h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg></a></li>
+    <li><a href="#collection" data-tab="collection"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.3 4.6 12.9a4.9 4.9 0 0 1 6.9-6.9l.5.5.5-.5a4.9 4.9 0 0 1 6.9 6.9z"/></svg>收藏</a></li>
+    <li><a href="#search" data-tab="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20.5 20.5 16 16"/></svg>搜尋</a></li>
   </ul>
 </nav>
 
+<!-- 給螢幕閱讀器的消息放在各分頁外面：搜尋頁上的也唸得到 -->
+<p class="sr-only" id="sr" role="status" aria-live="polite"></p>
 <div class="toast" id="toast" role="status" aria-live="polite"><span id="toastMsg"></span><button type="button" id="toastAct" hidden></button></div>
 
 <!-- 編輯／新增 -->
@@ -569,6 +772,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       <p>年份、主題、套組和零件清單來自 <a href="https://rebrickable.com/" target="_blank" rel="noopener noreferrer">Rebrickable</a> 的公開資料，已經放在這個網站裡。用編號查詢時先查這些檔案：查不到的話，打的字不會傳到別的網站；查到之後和辨識結果一樣，下面說的圖片和開價才會去讀。</p>
       <p>辨識結果和其他候選的縮圖（加入收藏後，收藏裡用的也是同一張）是辨識服務給的網址，直接向它放圖片的主機讀取（不帶來源網址）：目前是 Google 的雲端儲存 storage.googleapis.com，程式也接受 BrickLink 的 img.bricklink.com。那台主機看得到你的 IP 位址，以及畫面上是哪幾款。</p>
       <p>完整資料裡的零件和人偶圖片，以及用編號查到的那一款的圖片直接向 Rebrickable 的圖片主機讀取（不帶來源網址）；它看得到你的 IP 位址，以及畫面上是哪一款。</p>
+      <p>「搜尋」頁的清單同樣是這個網站自己的檔案，打的字和選的條件不會傳到別的網站；格子裡的小圖和上面那些圖片是同一種讀法，Rebrickable 的圖片主機看得到你的 IP 位址，以及畫面上列的是哪些款式。</p>
       <p>台灣賣場的開價來自 <a href="https://biggo.com.tw/" target="_blank" rel="noopener noreferrer">BigGo 比價</a>：辨識出人偶或套組、用編號查到一款，或打開一筆掃描紀錄後，網頁會把編號（不含照片）傳給它查。那是賣家現在的開價，不是成交價，資料也不多；按「看開價」時，商品縮圖直接向 BigGo 和賣場（蝦皮、Yahoo 拍賣、iOPEN Mall、樂天市場）的圖片主機讀取，它們看得到你的 IP 位址。BigGo 沒有正式開放這個查詢，哪天讀不到時只會剩下連結。不想查可以在上面關掉。</p>
       <p>成交價的資料在 BrickLink，沒有開放給這類網頁取用，所以只附連結；另外附蝦皮、露天、Yahoo 拍賣的搜尋連結。</p>
       <p>這是玩家自製的工具，與 LEGO 集團無關，也未獲其贊助或認可。LEGO® 是 LEGO 集團的商標。</p>
@@ -582,6 +786,24 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     <div class="dlg-head"><h2 id="twTitle">台灣賣場的開價</h2><button class="btn small" type="button" data-act="close-dlg">關閉</button></div>
     <div class="info" id="twBody"></div>
     <div class="dlg-foot"><span></span><button class="btn" type="button" data-act="close-dlg">關閉</button></div>
+  </div>
+</dialog>
+
+<!-- 搜尋：主題、零件分類、顏色的完整清單 -->
+<dialog id="dlgPick" aria-labelledby="pickTitle">
+  <div class="dlg">
+    <div class="dlg-head"><h2 id="pickTitle">主題</h2><button class="btn small" type="button" data-act="close-dlg">關閉</button></div>
+    <input class="search" id="pickQ" type="search" maxlength="40" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="在清單裡找" aria-label="在清單裡找">
+    <div class="picks" id="pickList"></div>
+    <div class="dlg-foot"><button class="btn" type="button" data-act="pick-none">全部不選</button><button class="btn primary" type="button" data-act="close-dlg">完成</button></div>
+  </div>
+</dialog>
+
+<!-- 搜尋：一個零件 -->
+<dialog id="dlgPart" aria-labelledby="partTitle">
+  <div class="dlg">
+    <div class="dlg-head"><h2 id="partTitle">零件</h2><button class="btn small" type="button" data-act="close-dlg">關閉</button></div>
+    <div class="info" id="partBody"></div>
   </div>
 </dialog>
 
@@ -615,7 +837,7 @@ const TYPES = {
   set:   { label: '套組', bl: 'S' },
   other: { label: '其他', bl: '' }
 };
-const VIEWS = { scan: '掃描', collection: '收藏', stats: '統計', history: '紀錄' };
+const VIEWS = { scan: '掃描', search: '搜尋', collection: '收藏', stats: '統計', history: '紀錄' };
 const IMG_HOSTS = { 'storage.googleapis.com': '/brickognize-static/', 'img.bricklink.com': '/', 'cdn.rebrickable.com': '/' };
 
 const $ = (s, r) => (r || document).querySelector(s);
@@ -1016,13 +1238,17 @@ function marketParts(it, owned) {
 }
 function thumbHtml(img, cls, lazy) {
   return img
-    ? '<span class="' + cls + '"><img src="' + esc(img) + '" alt=""' + (lazy ? ' loading="lazy"' : '') + ' referrerpolicy="no-referrer"></span>'
+    ? '<span class="' + cls + '"><img src="' + esc(img) + '" alt=""' + (lazy ? ' loading="lazy" decoding="async"' : '') + ' referrerpolicy="no-referrer"></span>'
     : '<span class="' + cls + ' ph">' + PH_ICON + '</span>';
 }
-// 圖片載不到時換成佔位圖示
+// 圖片載不到時換成佔位圖示。目錄圖片的小張版本（thumbUrl）載不到的，先改讀原圖一次，原圖也不行才換
+const THUMB_URL = /^(https:\/\/cdn\.rebrickable\.com\/media\/)thumbs\/(.+)\/250x250p\.jpg$/;
 document.addEventListener('error', e => {
   const t = e.target, p = t && t.tagName === 'IMG' ? t.parentElement : null;
-  if (p && (p.classList.contains('thumb') || p.classList.contains('pic'))) { p.classList.add('ph'); p.innerHTML = PH_ICON; }
+  if (!p || !(p.classList.contains('thumb') || p.classList.contains('pic'))) return;
+  const m = THUMB_URL.exec(t.getAttribute('src') || '');
+  if (m) { t.src = m[1] + m[2]; return; }
+  p.classList.add('ph'); p.innerHTML = PH_ICON;
 }, true);
 
 // 畫面剛大幅變動（拍照、開關視窗）的一瞬間不收點擊，免得連點兩下時第二下按到剛移過來的別的按鈕
@@ -1035,7 +1261,8 @@ let keyAt = -1e9;
 ['keydown', 'keyup'].forEach(n => document.addEventListener(n, e => { if (!e.repeat) keyAt = tick(); }, true));      // 按住不放的連發不算，不然一秒會連按幾十次
 const byKey = e => e.detail === 0 && tick() - keyAt < 100;
 // 編號查詢那一列固定在最上面，不會有東西移到手指底下；按 Enter 送出也是一次「點擊」，不能被擋掉
-document.addEventListener('click', e => { if (tick() < tapGuard && !byKey(e) && !(e.target && e.target.closest && e.target.closest('#formFind'))) { e.preventDefault(); e.stopPropagation(); } }, true);
+// 搜尋頁最上面那一格也一樣：打字和按格子裡的「×」不能被擋
+document.addEventListener('click', e => { if (tick() < tapGuard && !byKey(e) && !(e.target && e.target.closest && e.target.closest('#formFind, #sQ'))) { e.preventDefault(); e.stopPropagation(); } }, true);
 // 完整資料晚到時，會移位的只有那一塊和它後面的東西：那一瞬間只擋這些，上面沒動的按鈕和開著的視窗照常
 document.addEventListener('click', e => {
   if (tick() >= lateGuard || byKey(e) || document.querySelector('dialog[open]')) return;
@@ -1140,6 +1367,8 @@ function keepFocus(fn) {
     sel = '[data-act="' + q(a.dataset.act) + '"]';
     if (a.dataset.key != null) sel += '[data-key="' + q(a.dataset.key) + '"]';
     if (a.dataset.i != null) sel += '[data-i="' + q(a.dataset.i) + '"]';
+    if (a.dataset.id != null) sel += '[data-id="' + q(a.dataset.id) + '"]';                // 搜尋頁的一格零件
+    if (a.dataset.which != null) sel += '[data-which="' + q(a.dataset.which) + '"]';       // 搜尋頁的篩選鈕：主題、分類和顏色各有一顆圓的搜尋鈕和「清除」
   } else if (a && a.id && /^[A-Za-z][\w-]*$/.test(a.id)) sel = '#' + a.id;                 // 結果的標題（#resHead）
   else if (a && a.tagName === 'A' && a.getAttribute('href')) sel = (a.closest('.twrow') ? '.twrow ' : a.closest('.market') ? '.market ' : '') + 'a[href="' + q(a.getAttribute('href')) + '"]';      // 開價那一列和「查行情」各有一個同網址的連結
   // 焦點在結果區的標題或連結上（不是按鈕）：重畫後找不回原本那個，就放回結果標題，不要掉到 <body>
@@ -1203,7 +1432,7 @@ async function fileToCanvas(file) {
 /* ===================== 相機 ===================== */
 const video = $('#video'), stage = $('#stage');
 const cam = { stream: null, facing: 'environment', gen: 0, starting: false, resume: false, hiddenAt: 0 };
-let view = 'scan';
+let view = 'search';
 let current = null;      // { full, url, crop, mode, status, items, bbox, error, at, fromHistory }
 let scanSeq = 0, decodeSeq = 0, scanAbort = null, modeTimer = 0;
 let cropping = false, cropDraft = null;
@@ -1445,6 +1674,8 @@ function setShard(id) {
 }
 // 目錄裡的圖片只存路徑，一律接在 Rebrickable 的圖片主機後面
 function mediaUrl(p) { return typeof p === 'string' && /^[A-Za-z0-9._\/-]{1,200}$/.test(p) && p.indexOf('..') < 0 ? imgUrl('https://cdn.rebrickable.com/media/' + p) : ''; }
+// 小格子用的小張版本：那台主機每張圖都另有一張 250 px 的，原圖一張是它的二三十倍大。parts/elements/ 底下的本來就小，照原樣用
+function thumbUrl(p) { const u = mediaUrl(p); return u && p.indexOf('parts/elements/') !== 0 ? mediaUrl('thumbs/' + p + '/250x250p.jpg') || u : u; }
 function catYear(v) { const y = Math.round(num(v)); return y >= 1949 && y <= 2100 ? y : 0; }
 function cleanFig(id, f, d) {
   if (!f || typeof f !== 'object') return null;
@@ -1457,7 +1688,7 @@ function cleanFig(id, f, d) {
     seen[key] = 1;
     return {
       key, num: pn, name: line(own(names, pn) ? names[pn] : '', 120) || pn, color: line(own(colors, cid) ? colors[cid] : '', 60),
-      qty: isFinite(q) ? Math.max(1, Math.min(999, q)) : 1, img: mediaUrl(p[3])
+      qty: isFinite(q) ? Math.max(1, Math.min(999, q)) : 1, img: thumbUrl(p[3])
     };
   }).filter(Boolean);
   const sets = (Array.isArray(f.sets) ? f.sets : []).slice(0, 40).map(st => {
@@ -1479,7 +1710,7 @@ function cleanSet(id, st) {
     if (!Array.isArray(g)) return null;
     const no = line(g[0], 40).toLowerCase(), nm = line(g[1], 200), q = Math.round(num(g[2]));
     if (!no && !nm) return null;
-    return { id: KEY_OK.test(no) ? no : '', name: nm || no, qty: isFinite(q) && q > 1 ? Math.min(999, q) : 1, img: mediaUrl(g[3]) };
+    return { id: KEY_OK.test(no) ? no : '', name: nm || no, qty: isFinite(q) && q > 1 ? Math.min(999, q) : 1, img: thumbUrl(g[3]) };
   }).filter(Boolean);
   const np = Math.round(num(st.np)), nf = Math.round(num(st.nfigs)), bl = line(st.bl, 40).toLowerCase(), rb = line(st.rb, 40), blx = line(st.blx, 40).toLowerCase();
   return {
@@ -1752,7 +1983,7 @@ function redrawDetail(sel) {
 // 網址是 #find=編號：手機的返回鍵可以回到上一筆，也可以直接把網址傳給別人
 const findSeen = Object.create(null);      // 這一頁查過的編號 → 查到的那一款（別名、少打結尾的都記）
 let parked = null;           // 查編號的時候，原本的掃描結果先收在這裡；回到掃描頁再放回去
-let rowNext = false;         // 從收藏的一筆按「看完整資料」過來：那一頁最後給的是「回到收藏」
+let rowNext = '';            // 從收藏的一筆按「看完整資料」、或從搜尋頁的一格點過來：那一頁最後給的是「回到收藏」或「回到搜尋」（這裡記的是要回哪一頁）
 let findSeq = 0;
 function dropParked() {
   if (parked && parked.url && !parked.fromHistory) URL.revokeObjectURL(parked.url);
@@ -1883,7 +2114,7 @@ function leaveFind() {
   } else $('#shotImg').removeAttribute('src');
 }
 function findTail() {
-  if (current && current.viaRow) return '<div class="actions"><button class="btn" type="button" data-act="row-back">回到收藏</button></div>';      // 從收藏的一筆點過來的
+  if (current && current.viaRow) return '<div class="actions"><button class="btn" type="button" data-act="row-back">' + (current.viaRow === 'search' ? '回到搜尋' : '回到收藏') + '</button></div>';      // 從收藏的一筆或搜尋頁的一格點過來的
   return '<div class="actions"><a class="btn" href="#scan"' + (parked ? ' data-resume="1"' : '') + '>' + (parked ? '回到剛才的掃描結果' : '回到掃描') + '</a></div>';
 }
 // 編號查詢的結果裡，卡片以外的幾種畫面：查詢中、讀不到、查不到
@@ -1895,7 +2126,8 @@ function findHtml(c) {
   let links = '';
   if (q) {
     try {
-      links = '<div class="row" style="margin-top:12px"><a class="btn small" href="https://www.bricklink.com/v2/search.page?q=' + encodeURIComponent(q) + '" target="_blank" rel="noopener noreferrer">到 BrickLink 搜尋 ↗</a>' +
+      links = '<div class="row" style="margin-top:12px"><a class="btn small" href="#search=' + encodeURIComponent(q) + '">到「搜尋」用名稱找</a>' +
+        '<a class="btn small" href="https://www.bricklink.com/v2/search.page?q=' + encodeURIComponent(q) + '" target="_blank" rel="noopener noreferrer">到 BrickLink 搜尋 ↗</a>' +
         '<a class="btn small" href="' + esc(twSearchUrl('LEGO ' + q)) + '" target="_blank" rel="noopener noreferrer">到 BigGo 找 ↗</a></div>';
     } catch (e) {}
   }
@@ -1905,7 +2137,7 @@ function findHtml(c) {
     (near.length ? '<p class="note">編號開頭一樣的有這幾款，點一個看看：</p><ul class="slist">' +
       near.map(n => '<li><a class="sl" href="#find=' + encodeURIComponent(n.id) + '"><span class="mono">' + esc(n.id) + '</span>' + (n.name ? '　' + esc(n.name) : '') + (n.year ? '（' + n.year + '）' : '') + '</a></li>').join('') + '</ul>' +
       (c.nearMore ? '<p class="help">另外還有 ' + c.nearMore + ' 款沒有列出，把編號打完整再查。</p>' : '') : '') +
-    '<p class="note">可以查的是人偶的 BrickLink 編號（例如 sw0585、st003）和套組編號（例如 75810）。零件編號和名稱在這裡查不到' + (q ? '，可以到下面的網站找' : '') + '。</p>' + links + '</div>' + findTail();
+    '<p class="note">可以查的是人偶的 BrickLink 編號（例如 sw0585、st003）和套組編號（例如 75810）。名稱和零件要到「搜尋」頁找' + (q ? '，也可以到下面的網站找' : '') + '。</p>' + links + '</div>' + findTail();
 }
 
 /* ===================== 掃描畫面 ===================== */
@@ -2458,11 +2690,666 @@ $('#formPaste').addEventListener('submit', async e => {
   else $('#pasteText').value = '';
 });
 
+/* ===================== 搜尋（整份目錄：人偶、套組、零件） ===================== */
+// data/browse/ 底下的清單也是 tools/build_catalog.py 產生的：index.json 是總表（每一類有哪些檔、每一年幾款、主題、分類和顏色），
+// 其餘一年一個檔（2010 年以前十年一個，沒有年份的在「0」）。第一次打開搜尋頁才讀，讀進來就留在記憶體裡；內容一樣當成不可信。
+const S_PAGE = 500;                              // 一次最多畫幾格；按「顯示更多」再多畫這麼多
+const S_FIRST = 60;                              // 條件一變，先畫這麼多格（兩三個畫面），其餘的分批接上去
+const S_FILE = /^(\d{4}s?|0)$/;                  // 清單的檔名：年份、年代（2000s）或 0。只用總表裡列的，不自己拼
+const S_PART = /^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/;      // 零件編號是 Rebrickable 的，有大寫字母
+const S_KIND = { fig: '人偶', set: '套組', part: '零件' };
+const S_SORTS = {
+  fig: [['year', '年份'], ['theme', '主題'], ['np', '零件數'], ['have', '已有零件數'], ['ratio', '已有零件比例'], ['name', '名稱'], ['id', '編號'], ['ns', '出現套組數']],
+  set: [['year', '年份'], ['theme', '主題'], ['np', '零件數'], ['nf', '人偶數'], ['name', '名稱'], ['id', '編號']],
+  part: [['year', '年份'], ['cat', '分類'], ['nc', '顏色數'], ['ns', '出現套組數'], ['name', '名稱'], ['id', '編號']]
+};
+// 每種排序本來的方向（true 是大的在前）和兩個方向的說法；沒列的都是數量。價格沒有整份目錄的資料，所以沒有依價格排序
+const S_DIR = { year: [true, '由新到舊', '由舊到新'], name: [false, '名稱 A 到 Z', '名稱 Z 到 A'], id: [false, '編號由小到大', '編號由大到小'], theme: [false, '主題 A 到 Z', '主題 Z 到 A'], cat: [false, '分類 A 到 Z', '分類 Z 到 A'] };
+const S_MOST = [true, '由多到少', '由少到多'];
+const S_IN = 12;                                 // 年份的把手停在最兩邊時，中心離那一塊的邊緣幾 px（樣式裡的 --in）
+const S_LOST = { file: '直接打開檔案時讀不到目錄資料，搜尋要從網站開啟才能用。', none: '這個網站沒有附搜尋用的目錄資料（data/browse/），這一頁用不了。', lost: '讀不到搜尋用的目錄資料，可能是網路不穩。' };
+function sFresh() { return { y0: 0, y1: 0, themes: [], cats: [], colors: [], sort: 'year', flip: false, limit: S_PAGE, folded: Object.create(null) }; }
+const sea = {
+  ix: '',                 // 總表：''（還沒讀）、'wait'、'ok'、'none'（這個網站沒有）、'lost'（沒讀到）、'file'（直接打開檔案）
+  cat: null,              // 整理過的總表，加上讀進來的清單；每一類一份
+  kind: 'fig', q: '', grid: true,
+  owned: false, open: true,      // owned：只列收藏裡有的（「目錄 ⇄ 收藏」那一顆）。open：年份和篩選鈕那一塊是不是攤開的；重新整理頁面就回到攤開
+  st: { fig: sFresh(), set: sFresh(), part: sFresh() },      // 每一類各自的年份、篩選鈕、排序、畫到第幾格、收起了哪幾組；打的字和「只列收藏裡有的」是共用的
+  queue: [], busy: 0, timer: 0, yTimer: 0, yDirty: false,
+  html: '', foot: '', drawn: '', shown: 0, job: null, fresh: false,      // html、foot、drawn、shown：畫面上現在畫的是什麼（drawn 是哪一類、格狀還是清單；shown 是幾格）。job：還沒接完的那一批。fresh：條件剛變，清單從頭畫起
+  said: '', leftY: 0, pageAt: -1, pick: null, part: null
+};
+// 比對用的字一律小寫、去掉字母上的附加符號：打 pokemon 找得到 Pokémon
+function sFold(s) {
+  s = s.toLowerCase();
+  if (/[^\u0000-\u007f]/.test(s)) { try { s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (e) {} }
+  return s;
+}
+// 打的字和 findNorm() 一樣先轉半形、去頭尾空白；這裡打的可以是名稱，所以中間的空白留著
+function sText(raw) {
+  let t = typeof raw === 'string' ? raw : '';
+  try { t = t.normalize('NFKC'); } catch (e) {}
+  return sFold(line(t, 60));
+}
+function sCount(v) { const n = Math.round(num(v)); return isFinite(n) && n > 0 ? Math.min(9999999, n) : 0; }
+function sShort(n) { return n < 1000 ? String(n) : n < 10000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : Math.round(n / 1000) + 'k'; }
+function sSpan(a, b) { return a && b > a ? a + '–' + b : a ? String(a) : ''; }
+function sHue(id, name, rgb) { return { id, name: name === '[No Color/Any Color]' ? '不分顏色' : name, rgb: typeof rgb === 'string' && /^[0-9a-fA-F]{6}$/.test(rgb) ? rgb : '', n: 0 }; }
+function sDot(c) { return '<span class="dot"' + (c.rgb ? ' style="background:#' + c.rgb + '"' : '') + '></span>'; }
+// 零件圖片的代碼（tools/build_catalog.py 的 part_img_code() 反過來）：
+// 0 沒有圖；數字 parts/elements/<數字>.jpg；1 parts/ldraw/<顏色>/<零件>.png；36 個字是 parts/photos/… 的最後一段；「/」開頭是完整路徑
+function partImg(code, partNum, colorId) {
+  if (typeof code === 'number') return code === 1 ? 'parts/ldraw/' + colorId + '/' + partNum + '.png' : code >= 1000 ? 'parts/elements/' + code + '.jpg' : '';
+  if (typeof code !== 'string') return '';
+  return code[0] === '/' ? code.slice(1) : /^[0-9a-f-]{36}$/.test(code) ? 'parts/photos/' + colorId + '/' + partNum + '-' + colorId + '-' + code + '.jpg' : '';
+}
+function cleanBrowse(j) {
+  if (!j || typeof j !== 'object' || j.v !== 1) return null;
+  const out = {}, pairs = v => (Array.isArray(v) ? v : []).filter(Array.isArray);
+  let files = 0;
+  Object.keys(S_KIND).forEach(kind => {
+    const src = j[kind] && typeof j[kind] === 'object' ? j[kind] : {}, part = kind === 'part';
+    // files：state 是 0 還沒讀、1 在讀、2 讀到了、3 沒讀到。fy：哪一年在哪個檔。yn：每一年幾款（0 是沒有年份的）。by：讀進來的每一年有哪幾列
+    const K = out[kind] = { kind, files: [], fy: Object.create(null), yn: Object.create(null), by: Object.create(null), rows: [], ids: Object.create(null), order: null,
+      min: 0, max: 0, names: [], nOf: new Map(), sums: new Map(), tops: [], hues: Object.create(null), hueTop: [] };
+    pairs(src.files).slice(0, 300).forEach(p => {
+      const name = typeof p[0] === 'string' ? p[0] : '';
+      if (!S_FILE.test(name) || K.files.some(f => f.name === name)) return;
+      const lo = parseInt(name, 10), hi = name === '0' ? 0 : name.length > 4 ? lo + 9 : lo;
+      if (name !== '0' && !catYear(hi)) return;
+      const f = { name, lo, hi, i: K.files.length, state: 0 };
+      K.files.push(f);
+      for (let y = name === '0' ? 0 : Math.max(lo, 1949); y <= hi; y++) if (!K.fy[y]) K.fy[y] = f;
+    });
+    files += K.files.length;
+    pairs(src.years).slice(0, 300).forEach(p => { const y = catYear(p[0]), n = sCount(p[1]); if (y && n && K.fy[y] && !K.yn[y]) K.yn[y] = n; });
+    if (K.fy[0] && sCount(src.none)) K.yn[0] = sCount(src.none);
+    for (let y = 1949; y <= 2100; y++) if (K.yn[y]) { K.min = K.min || y; K.max = y; }
+    // 主題（零件是分類）：整條路徑各有幾款；最上層的另外加總，篩選鈕列的是最大的十個。零件分類的名稱裡本來就有「/」，不分層
+    pairs(part ? src.cats : src.themes).slice(0, 3000).forEach(p => {
+      const name = line(p[0], 120), n = sCount(p[1]), top = part ? name : name.split(' / ')[0];
+      if (!name || !n || K.nOf.has(name)) return;
+      K.names.push(name); K.nOf.set(name, n);
+      K.sums.set(top, (K.sums.get(top) || 0) + n);
+    });
+    K.names.sort((a, b) => { const x = sFold(a), y = sFold(b); return x < y ? -1 : x > y ? 1 : 0; });
+    K.tops = Array.from(K.sums.keys()).sort((a, b) => K.sums.get(b) - K.sums.get(a) || (a < b ? -1 : 1));
+    if (part) pairs(src.colors).slice(0, 600).forEach(p => {
+      const id = Math.round(num(p[0])), name = line(p[1], 60);
+      if (!(id >= -1 && id <= 99999) || !name || K.hues[id]) return;
+      (K.hues[id] = sHue(id, name, p[2])).n = sCount(p[3]);
+    });
+    K.hueTop = Object.keys(K.hues).map(id => K.hues[id]).filter(c => c.n).sort((a, b) => b.n - a.n || a.id - b.id);
+  });
+  return files ? out : null;
+}
+// 一個清單檔：各欄是一樣長的陣列。缺了欄位、型別不對的那一格當成空的；編號不像編號、重複，或年份和檔名對不上的那一列不要
+function sTake(K, f, d) {
+  if (!d || typeof d !== 'object' || !Array.isArray(d.id)) return false;
+  const kind = K.kind, part = kind === 'part', col = k => Array.isArray(d[k]) ? d[k] : [];
+  const names = col('name'), years = col(part ? 'y0' : 'year'), tix = col(part ? 'cat' : 'theme'), tnames = col(part ? 'cats' : 'themes').slice(0, 3000).map(t => line(t, 120));
+  const alts = col('alt'), imgs = col('img'), nps = col('np'), nss = col(kind === 'set' ? 'nf' : 'ns'), y1s = col('y1'), cols = col('col'), cis = col('ci');
+  // 這個檔用到的顏色：[代碼, 名稱, rgb]。總表裡沒有的顏色也收，只是不會出現在篩選鈕裡
+  const hues = col('cols').slice(0, 600).map(c => {
+    const id = Array.isArray(c) ? Math.round(num(c[0])) : NaN, name = Array.isArray(c) ? line(c[1], 60) : '';
+    if (!(id >= -1 && id <= 99999)) return null;
+    if (!K.hues[id]) { if (!name) return null; K.hues[id] = sHue(id, name, c[2]); }
+    return id;
+  });
+  const none = f.name === '0', n = Math.min(d.id.length, 30000);
+  for (let i = 0; i < n; i++) {
+    const id = line(d.id[i], 40), key = id.toLowerCase(), year = none ? 0 : catYear(years[i]), one = part ? id : key;      // 零件編號分大小寫：只差大小寫的算兩種
+    if (!(part ? S_PART : KEY_OK).test(one) || K.ids[one]) continue;
+    if (!none && (year < f.lo || year > f.hi || year < K.min || year > K.max)) continue;
+    const t = typeof tix[i] === 'number' ? tnames[tix[i]] || '' : '', name = line(names[i], 200) || id;
+    // seq：預設的順序（新到舊，同一年依編號）。總表裡檔案是新到舊，檔案裡也照這個順序排好了
+    const r = { id, key, name, year, seq: f.i * 1e5 + i, txt: '', sn: '', nk: '' };
+    if (part) {
+      r.cat = t; r.y1 = Math.max(year, catYear(y1s[i])); r.ns = sCount(nss[i]); r.col = []; r.ci = [];
+      const cs = Array.isArray(cols[i]) ? cols[i] : [], cc = Array.isArray(cis[i]) ? cis[i] : [];
+      for (let k = 0; k < cs.length && r.col.length < 200; k++) {
+        const h = typeof cs[k] === 'number' ? hues[cs[k]] : null;
+        if (h == null || r.col.indexOf(h) >= 0) continue;
+        r.col.push(h); r.ci.push(typeof cc[k] === 'number' || typeof cc[k] === 'string' ? cc[k] : 0);
+      }
+    } else {
+      const alt = kind === 'set' ? line(alts[i], 40) : '';
+      r.theme = t; r.top = t.split(' / ')[0]; r.np = sCount(nps[i]); r[kind === 'set' ? 'nf' : 'ns'] = sCount(nss[i]);
+      r.img = mediaUrl(imgs[i]) ? imgs[i] : '';
+      r.alt = S_PART.test(alt) && alt.toLowerCase() !== key ? alt : ''; r.ak = r.alt.toLowerCase();      // 套組在 Rebrickable 的另一個號碼（8804-10），打它也找得到
+    }
+    r.txt = sFold(id + ' ' + (r.alt || '') + ' ' + name);
+    K.ids[one] = true; K.rows.push(r);
+    (K.by[year] || (K.by[year] = [])).push(r);
+  }
+  // 這個檔管的那幾年，款數改用實際讀到的：畫面上的數字才和畫出來的格子對得起來
+  for (let y = none ? 0 : Math.max(f.lo, 1949); y <= f.hi; y++) if (K.fy[y] === f) K.yn[y] = K.by[y] ? K.by[y].length : 0;
+  return true;
+}
+// 讀 data/browse/ 底下的一個檔。等太久就算沒讀到（時限和其他目錄檔一樣，計時到整個檔讀完為止）。
+// 這個網站沒有這個檔（404）回 undefined：和「沒讀到」不一樣，再試也沒用；檔案內容不會是 undefined，所以分得出來
+function sGet(name) {
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null, timer = setTimeout(() => { if (ctl) ctl.abort(); }, CAT_TIMEOUT);
+  return fetch('data/browse/' + name + '.json', { credentials: 'omit', signal: ctl ? ctl.signal : undefined })
+    .then(r => { if (r.ok) return r.json(); if (r.status === 404) return undefined; throw new Error('http'); })
+    .then(v => { clearTimeout(timer); return v; }, e => { clearTimeout(timer); throw e; });
+}
+function sLoadIndex() {
+  if (location.protocol !== 'http:' && location.protocol !== 'https:') { sea.ix = 'file'; return; }
+  sea.ix = 'wait';
+  sGet('index')
+    .then(j => { sea.cat = j === undefined ? null : cleanBrowse(j); sea.ix = j === undefined ? 'none' : sea.cat ? 'ok' : 'lost'; })
+    .catch(() => { sea.ix = 'lost'; })
+    .then(() => {
+      if (sea.ix === 'ok') Object.keys(S_KIND).forEach(k => { sea.st[k].y0 = sea.cat[k].min; sea.st[k].y1 = sea.cat[k].max; });
+      if (view === 'search') renderSearch();
+    });
+}
+// 一次最多讀四個檔；讀到一個就看看現在的畫面是不是可以畫了
+function sPump() {
+  while (sea.busy < 4 && sea.queue.length) {
+    const job = sea.queue.shift(), K = job[0], f = job[1];
+    if (f.state !== 0) continue;
+    f.state = 1; sea.busy++;
+    sGet(K.kind + '-' + f.name)
+      .then(d => { f.state = sTake(K, f, d) ? 2 : 3; })
+      .catch(() => { f.state = 3; })
+      .then(() => { sea.busy--; sPump(); keepFocus(sShow); });
+  }
+}
+function sWhole(K, st) { return st.y0 <= K.min && st.y1 >= K.max; }
+function sPicks(st) { return st.themes.length + st.cats.length + st.colors.length; }      // 選了幾顆篩選鈕
+function sFiltered(K, st) { return !!sea.q || sea.owned || sPicks(st) > 0 || !sWhole(K, st); }
+// 一打開的樣子（新到舊，沒有打字、沒有選篩選鈕）：照年份一個檔一個檔往下讀就好，其餘的都要整份讀進來才能篩、才能排
+function sLazy(st) { return st.sort === 'year' && !st.flip && !sea.q && !sea.owned && !sPicks(st); }
+// 選的範圍裡有東西的年份，新到舊；整個範圍都選的時候才包含沒有年份的（0）
+function sYears(K, st) {
+  const out = [];
+  for (let y = st.y1; y >= st.y0; y--) if (K.yn[y]) out.push(y);
+  if (sWhole(K, st) && K.yn[0]) out.push(0);
+  return out;
+}
+// 現在的畫面要用到哪幾個檔
+function sNeed(K, st) {
+  if (!sLazy(st)) { const all = sWhole(K, st); return K.files.filter(f => f.name === '0' ? all : f.hi >= st.y0 && f.lo <= st.y1); }
+  const out = [];
+  let left = st.limit;
+  sYears(K, st).some(y => {
+    if (st.folded[y]) return false;      // 收起來的那一年不佔格子，也不用讀
+    if (out.indexOf(K.fy[y]) < 0) out.push(K.fy[y]);
+    left -= K.yn[y];
+    return left <= 0;
+  });
+  return out;
+}
+// 零件清單勾了幾個、一共要幾個：那一款的清單讀過就照清單算（和卡片上的數字一樣）；沒讀過的把記下來的數字加起來（記的時候就不會超過需要的數量）
+function sBuilt(r) {
+  const m = build[r.key], f = figKnown[r.key];
+  if (f) { const c = buildCount(f); return [c.have, c.need || r.np]; }
+  let n = 0;
+  if (m) for (const k in m) n += m[k];
+  return [r.np ? Math.min(n, r.np) : n, r.np];
+}
+// 收藏裡這一類各有幾個：編號（小寫）→ 數量。收藏裡存的可能是另一種寫法（sw585、75810）：目錄裡沒有那個寫法的，才算在另一種寫法頭上
+function sOwned(K) {
+  const m = new Map(), rows = collection.filter(x => x.type === K.kind);
+  rows.forEach(x => { const id = x.id.toLowerCase(); m.set(id, Math.min(99999, (m.get(id) || 0) + x.qty)); });
+  if (K.kind !== 'part') rows.forEach(x => {
+    const id = x.id.toLowerCase();
+    if (!K.ids[id]) (K.kind === 'fig' ? figIds(id) : setIds(id)).forEach(v => { if (!m.has(v)) m.set(v, x.qty); });
+  });
+  return m;
+}
+// 整份排好的順序。同一種排法只排一次，之後打字只是從頭到尾篩一遍；有新的檔進來就全部重排
+function sOrder(K, st) {
+  const s = st.sort, name = s + (st.flip ? '-' : '+'), live = s === 'have' || s === 'ratio';      // 零件清單的進度隨時會變，不留
+  if (!K.order || K.order.n !== K.rows.length) K.order = { n: K.rows.length };
+  if (!live && K.order[name]) return K.order[name];
+  const rows = K.rows.slice(), up = ((S_DIR[s] || S_MOST)[0] ? -1 : 1) * (st.flip ? -1 : 1);      // 1 是小的在前
+  // 文字：空的（沒有主題）不管哪個方向都排最後；數量和年份照數字比
+  const text = f => (a, b) => { const x = f(a), y = f(b); return x === y ? 0 : !x ? 1 : !y ? -1 : x < y ? -up : up; };
+  const count = f => (a, b) => up * (f(a) - f(b));
+  const low = new Map(), fold = v => { let t = low.get(v); if (t === undefined) low.set(v, t = sFold(v)); return t; };
+  let cmp;
+  if (s === 'year') cmp = (a, b) => a.year === b.year ? 0 : !a.year ? 1 : !b.year ? -1 : up * (a.year - b.year);
+  else if (s === 'name') { rows.forEach(r => { if (!r.sn) r.sn = sFold(r.name); }); cmp = text(r => r.sn); }
+  // 編號照數字的大小排（sw0002 在 sw0010 前面）：每一段數字先補成一樣長再比
+  else if (s === 'id') { rows.forEach(r => { if (!r.nk) r.nk = r.key.replace(/\d+/g, n => n.padStart(8, '0')); }); cmp = text(r => r.nk); }
+  else if (s === 'theme') { const top = text(r => fold(r.top)); cmp = (a, b) => top(a, b) || (a.theme < b.theme ? -1 : a.theme > b.theme ? 1 : 0); }
+  else if (s === 'cat') cmp = text(r => fold(r.cat));
+  else if (s === 'nc') cmp = count(r => r.col.length);
+  else if (s === 'have' || s === 'ratio') {      // 勾過零件清單的最多三百款，先把這幾款算好
+    const got = new Map();
+    rows.forEach(r => { if (build[r.key]) { const b = sBuilt(r); got.set(r, s === 'have' ? b[0] : b[1] ? b[0] / b[1] : 0); } });
+    cmp = count(r => got.get(r) || 0);
+  } else cmp = count(r => r[s]);
+  rows.sort((a, b) => cmp(a, b) || a.seq - b.seq);
+  if (!live) K.order[name] = rows;
+  return rows;
+}
+function sIsNo(q) { return q.indexOf(' ') < 0 && KEY_OK.test(q) && /\d/.test(q); }      // 打的整串是一個編號
+// 篩過、排好、分好組的結果
+function sFind(K, st) {
+  const q = sea.q, words = q ? q.split(' ') : [], kind = K.kind, s = st.sort, all = sWhole(K, st);
+  // 整串是編號的：那個編號（和它的另外幾種寫法，sw585 → sw0585、75810 → 75810-1）另外放在最前面一組
+  const want = Object.create(null);
+  if (sIsNo(q)) (kind === 'fig' ? figIds(q) : kind === 'set' ? setIds(q) : [q]).forEach(v => { want[v] = true; });
+  const own = sea.owned ? sOwned(K) : null, hue = Object.create(null), under = new Map();
+  st.colors.forEach(c => { hue[c] = true; });
+  // 主題選的是上層的，底下的也算
+  const inTheme = t => { let v = under.get(t); if (v === undefined) under.set(t, v = st.themes.some(c => t === c || t.indexOf(c + ' / ') === 0)); return v; };
+  const exact = [], list = [];
+  sOrder(K, st).forEach(r => {
+    if (!all && (r.year < st.y0 || r.year > st.y1)) return;
+    if (st.themes.length && !inTheme(r.theme)) return;
+    if (st.cats.length && st.cats.indexOf(r.cat) < 0) return;
+    if (st.colors.length && !r.col.some(c => hue[c])) return;
+    if (own && !own.has(r.key) && !(r.ak && own.has(r.ak))) return;
+    if (want[r.key] || (r.ak && want[r.ak])) exact.push(r);
+    else if (words.every(w => r.txt.indexOf(w) >= 0)) list.push(r);
+  });
+  const groups = [], by = s === 'year' ? r => String(r.year || '') : s === 'theme' ? r => r.top : s === 'cat' ? r => r.cat : null;
+  if (exact.length) groups.push({ key: '=', label: '編號相符', n: exact.length, rows: exact });
+  if (!by) { if (list.length) groups.push({ key: '+', label: exact.length ? '其他符合的' : '', n: list.length, rows: list }); }
+  else {
+    let g = null;
+    list.forEach(r => {
+      const k = by(r);
+      if (!g || g.key !== k) groups.push(g = { key: k, label: k || (s === 'year' ? '年份不明' : s === 'theme' ? '主題不明' : '分類不明'), n: 0, rows: [] });
+      g.rows.push(r); g.n++;
+    });
+  }
+  return { groups, total: exact.length + list.length };
+}
+// 一打開的樣子：每一年一組，款數總表裡就有；rows 是 null 的，是那一年的檔還沒讀進來
+function sNewest(K, st) {
+  let total = 0;
+  const groups = sYears(K, st).map(y => { total += K.yn[y]; return { key: String(y || ''), label: y ? String(y) : '年份不明', n: K.yn[y], rows: K.fy[y].state === 2 ? K.by[y] || [] : null, file: K.fy[y] }; });
+  return { groups, total };
+}
+// 清單那種排法右邊的數字：現在照什麼排就寫什麼
+function sNote(r, kind, s) {
+  const N = n => n.toLocaleString('zh-TW');
+  if (kind === 'part') return s === 'nc' ? r.col.length + ' 色' : r.ns ? N(r.ns) + ' 個套組' : '';
+  if (kind === 'set') return s === 'nf' ? r.nf + ' 款人偶' : r.np ? N(r.np) + ' 個零件' : '';
+  if (s === 'have' || s === 'ratio') { const b = sBuilt(r); return '已有 ' + (s === 'have' ? b[0] + '／' + b[1] : (b[1] ? Math.round(b[0] / b[1] * 100) : 0) + '%'); }
+  return s === 'ns' ? r.ns + ' 個套組' : r.np ? r.np + ' 個零件' : '';
+}
+// 零件的格子用哪個顏色的圖：有選顏色的話，用它有的第一個選到的顏色，不然用最常見的那個
+function sHueAt(r, st) {
+  for (let k = 0; st.colors.length && k < r.col.length; k++) if (st.colors.indexOf(r.col[k]) >= 0) return k;
+  return 0;
+}
+// 一格。人偶和套組是連結（開那一款的完整卡片），零件是按鈕（開零件的視窗）。格狀的只有圖：編號和名稱放在 aria-label（螢幕閱讀器）和 title（滑鼠停在上面）
+function sCellHtml(r, kind, st, own) {
+  const part = kind === 'part', k = part ? sHueAt(r, st) : 0, img = part ? thumbUrl(partImg(r.ci[k], r.id, r.col[k])) : thumbUrl(r.img);
+  const qty = own.get(r.key) || (r.ak && own.get(r.ak)) || 0, yrs = part ? sSpan(r.year, r.y1) : r.year ? String(r.year) : '';
+  const badge = qty ? '<span class="own" aria-hidden="true">' + qty + '</span>' : '', have = qty ? '，收藏裡有 ' + qty + ' 個' : '';
+  const open = part ? '<button class="cell" type="button" data-act="s-part" data-id="' + esc(r.id) + '"' : '<a class="cell" href="#find=' + encodeURIComponent(r.key) + '" data-id="' + esc(r.key) + '"';
+  if (sea.grid) {
+    const t = esc(r.id + ' ' + r.name + (yrs ? '，' + yrs + (part ? '' : ' 年') : '') + have);
+    return open + ' aria-label="' + t + '" title="' + t + '">' + thumbHtml(img, 'pic', true) + badge + (part ? '</button>' : '</a>');
+  }
+  const note = sNote(r, kind, st.sort);
+  return open + '>' + thumbHtml(img, 'thumb sm', true) + badge + '<span><span class="nm">' + esc(r.name) + '</span><span class="sub"><span class="mono">' + esc(r.id) + '</span>' +
+    (part ? (r.cat ? '・' + esc(r.cat) : '') + (yrs ? '・' + yrs : '') + '・' + r.col.length + ' 色' : (yrs ? '・' + yrs : '') + (r.theme ? '・' + esc(r.theme) : '')) +
+    (have ? '<span class="sr-only">' + have + '</span>' : '') + '</span></span><span class="ct">' + note + '</span>' + (part ? '</button>' : '</a>');
+}
+function searchCell(id) { return Array.prototype.find.call(document.querySelectorAll('#sResults .cell'), b => b.dataset.id === id) || null; }
+// 清單整份換掉的那一瞬間（打的字生效、年份放開、檔案剛到齊，不一定是按了哪一顆），手指正要按的那一格可能已經不是原來那一款。
+// 會換位置的只有清單裡的東西，所以只擋清單裡的點擊，上面沒動的篩選鈕和開著的視窗照常（完整資料晚到時也是這樣做）
+let sGuard = 0;
+document.addEventListener('click', e => {
+  const t = e.target;
+  if (tick() < sGuard && !byKey(e) && !document.querySelector('dialog[open]') && t && t.nodeType === 1 && $('#sResults').contains(t)) { e.preventDefault(); e.stopPropagation(); }
+}, true);
+// 把現在的條件畫出來。讀取進度那一行沒有字的時候不佔位置，所以它出現或收掉時下面的清單會跟著移一行：
+// 清單的開頭已經捲出畫面的，頁面跟著捲，看到的東西留在原地（瀏覽器自己顧好的就不用再捲）；還在畫面上的，手指正要按的那一格先不算
+function sShow() {
+  if (view !== 'search') return;
+  const box = $('#sResults'), top = box.getBoundingClientRect().top;
+  sDraw(box);
+  const d = box.getBoundingClientRect().top - top;
+  if (d && top < 0) window.scrollBy(0, d); else if (d) sGuard = tick() + 350;
+}
+// 要用的檔還沒到齊時：一打開的樣子先畫讀到的那幾年，其餘的等到齊再畫
+function sDraw(box) {
+  const retry = $('.smsg [data-act="s-retry"]'), N = n => n.toLocaleString('zh-TW');
+  // 字沒變就不去動它：狀態那一行每動一次，螢幕閱讀器就再唸一次
+  const put = (el, t) => { if (el && el.textContent !== t) el.textContent = t; };
+  const wipe = () => { box.innerHTML = ''; box.classList.remove('stale'); box.removeAttribute('aria-busy'); sea.html = sea.foot = sea.drawn = ''; sea.shown = 0; sea.job = null; };
+  if (sea.ix !== 'ok') {
+    wipe();
+    put($('#sStatus'), S_LOST[sea.ix] || '讀取目錄資料…');
+    retry.hidden = sea.ix !== 'lost';
+    return;
+  }
+  const K = sea.cat[sea.kind], st = sea.st[sea.kind], lazy = sLazy(st), need = sNeed(K, st), what = S_KIND[sea.kind];
+  const wait = need.filter(f => f.state < 2).length, lost = need.some(f => f.state === 3), on = sFiltered(K, st);
+  retry.hidden = !lost || wait > 0;      // 還有檔案在路上的時候先不給「再試一次」：等它們到了再說
+  if (!lazy && wait) {      // 原本的畫面先留著（變淡），到齊了再換；留著的是另一類的就清掉
+    put($('#sStatus'), '讀取目錄資料 ' + (need.length - wait) + '／' + need.length + '…');
+    if (sea.drawn.split(' ')[0] !== sea.kind) wipe();
+    box.classList.add('stale'); box.setAttribute('aria-busy', 'true');
+    return;
+  }
+  box.classList.remove('stale');
+  const R = lazy ? sNewest(K, st) : sFind(K, st), own = sOwned(K), parts = [];      // parts：一個標題或一格一段
+  // 一組的標題：箭頭、名稱、款數。第一組的款數先空著，等一下填整份清單的（見下面）；沒有分組的排序只有一個不能收合的標題
+  const folded = g => !!g.label && !!st.folded[g.key];
+  const head = (g, fold, first) => '<h2 class="sg">' + (g.label ? '<button type="button" data-act="s-group" data-key="' + esc(g.key) + '" aria-expanded="' + !fold + '">' +
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>' : '<span>') +
+    '<span class="nm">' + esc(g.label || '搜尋結果') + '</span><span class="n">' + (first ? '' : N(g.n) + ' 款') + '</span>' + (g.label ? '</button>' : '</span>') + '</h2>';
+  let left = st.limit, shown = 0, rest = 0, stuck = null;
+  for (let i = 0; i < R.groups.length; i++) {
+    const g = R.groups[i], fold = folded(g);
+    if (!fold && (!g.rows || left <= 0)) {      // 畫到這裡為止：後面的要按「顯示更多」，或等那一年的檔讀進來。收起來的組不佔格子
+      if (!g.rows && left > 0) stuck = g.file;
+      for (let k = i; k < R.groups.length; k++) if (!folded(R.groups[k])) rest += R.groups[k].n;
+      break;
+    }
+    parts.push(head(g, fold, !parts.length));
+    if (fold) continue;
+    const n = Math.min(g.rows.length, left);
+    for (let k = 0; k < n; k++) parts.push(sCellHtml(g.rows[k], K.kind, st, own));
+    left -= n; shown += n; rest += g.rows.length - n;
+  }
+  const h = parts.join(''), none = !R.total && !stuck, cut = stuck && stuck.state === 3;
+  // 下一年的檔還在路上、已經有東西在畫面上的：清單最後會寫「讀取更多…」，上面這一行只留給螢幕閱讀器，不佔位置（清單才不會上下跳一行）
+  $('#sStatus').classList.toggle('sr-only', !lost && !!stuck && shown > 0);
+  put($('#sStatus'), lost ? '有一部分目錄資料沒讀到，下面列的可能不完整。' : stuck ? '讀取目錄資料…' : '');
+  let foot = '';
+  if (none) foot = '<div class="empty"><h2>找不到符合的' + what + '</h2><p>' + (on ? '換個字、把年份拉寬，或清除篩選再試。' : '目錄裡沒有這一類的資料。') + '</p><div class="row">' +
+    (sIsNo(sea.q) ? '<a class="btn" href="#find=' + encodeURIComponent(sea.q) + '">用編號查「' + esc(sea.q) + '」</a>' : '') +
+    (on ? '<button class="btn" type="button" data-act="s-clear">清除篩選</button>' : '') + '</div></div>';
+  // 接下來那一年的檔沒讀到：畫到這裡為止。已經捲到下面的人看不到最上面那一顆，這裡再放一顆
+  else if (cut) foot = '<p class="note">後面的資料沒讀到，可能是網路不穩。</p>' + (shown ? '<button class="btn" type="button" data-act="s-retry">再試一次</button>' : '');
+  else if (stuck) foot = shown ? '<p class="note">讀取更多…</p>' : '';
+  else if (rest > 0) foot = '<button class="btn" type="button" data-act="s-page">顯示更多（還有 ' + N(rest) + ' 款）</button>';
+  // 只是後面多了幾格（按了「顯示更多」、下一年的檔到了）就接在後面，前面的格子和圖片不動；一模一樣的不用重畫
+  const cls = 'sgrid' + (sea.grid ? '' : ' list'), now = sea.kind + ' ' + cls, same = sea.drawn === now;
+  if (!none) foot += srcNote('目錄資料', 'https://rebrickable.com/');
+  if (same && sea.html && h.length > sea.html.length && h.startsWith(sea.html)) {
+    if (sea.job) sea.job.parts = parts; else $('.sgrid', box).insertAdjacentHTML('beforeend', h.slice(sea.html.length));      // 前一批還沒接完：新的幾格排在它後面
+  } else if (!same || h !== sea.html) {
+    // 條件剛變的（人多半還在打字）先畫前面幾十格；其餘的重畫（收藏變了、收合一組、換格狀／清單）一次畫完，頁面才不會變短、捲到的地方才不會跑掉
+    const n = sea.fresh ? Math.min(parts.length, S_FIRST) : parts.length;
+    sea.job = null;
+    sGuard = tick() + 350;
+    box.innerHTML = (h ? '<div class="' + cls + '">' + parts.slice(0, n).join('') + '</div>' : '') + '<div class="sfoot"></div>';
+    sea.foot = '';
+    if (n < parts.length) sLater({ parts, at: n });
+  }
+  if (foot !== sea.foot) $('.sfoot', box).innerHTML = foot;
+  // 第一組標題旁的小字寫的是整份清單：只列了前面一部分的寫「前 500 筆，共幾款」（有收起來的組就不一定是最前面的，寫「列出」），全部列出來了就只寫「共幾款」。
+  // 另外填，後面接格子時前面的內容才對得上
+  // 最前面是「編號相符」那一組的時候，它自己有幾款也要寫，不然會以為整份都是編號相符的
+  const g0 = R.groups[0], sum = '共 ' + N(R.total) + ' 款';
+  put($('.sg .n', box), g0 && g0.key === '=' ? (g0.n < R.total ? N(g0.n) + ' 款，' : '') + sum : (rest > 0 && shown ? (R.groups.some(folded) ? '列出' : '前') + ' ' + N(shown) + ' 筆，' : '') + sum);
+  sea.html = h; sea.foot = foot; sea.drawn = now; sea.shown = shown; sea.fresh = false;
+  if (sea.job) box.setAttribute('aria-busy', 'true'); else { box.removeAttribute('aria-busy'); sPaged(); }
+  // 條件變了才報一次有幾款；第一批還在路上的時候先不說
+  const sig = JSON.stringify([sea.kind, sea.q, st.y0, st.y1, st.themes, st.cats, st.colors, sea.owned]);
+  if (sig !== sea.said && !(stuck && !shown && !cut)) {
+    sea.said = sig;
+    announce((R.total ? '找到 ' + N(R.total) + ' 款' + what : '找不到符合的' + what) + (lost ? '。有一部分目錄資料沒讀到' : ''));
+  }
+}
+// 其餘的格子一批一批接上去，每一批之間讓瀏覽器先畫一次、先處理打字和捲動：五百格一次畫完的話，慢一點的手機會卡住半秒以上。
+// 清單又重畫了（sea.job 換了）這一批就不接了
+function sLater(job) {
+  sea.job = job;
+  const step = () => {
+    if (sea.job !== job) return;
+    const to = Math.min(job.parts.length, job.at + (sea.grid ? 150 : 60));      // 清單那種排法一列比一格費工
+    $('#sResults .sgrid').insertAdjacentHTML('beforeend', job.parts.slice(job.at, to).join(''));
+    job.at = to;
+    if (to < job.parts.length) { requestAnimationFrame(() => setTimeout(step, 0)); return; }
+    sea.job = null;
+    $('#sResults').removeAttribute('aria-busy');
+    sPaged();
+  };
+  requestAnimationFrame(() => setTimeout(step, 0));
+}
+// 按了「顯示更多」：新的格子畫上去之後，焦點移到新的第一格
+function sPaged() {
+  const cells = document.querySelectorAll('#sResults .cell');
+  if (sea.pageAt < 0 || cells.length <= sea.pageAt) return;
+  focusIfLost(cells[sea.pageAt]);
+  sea.pageAt = -1;
+}
+// 年份那一塊：兩個把手的位置、哪幾根長條在範圍裡；範圍比全部窄的時候，右下角寫選的是哪幾年
+function sYearShow() {
+  const K = sea.cat[sea.kind], st = sea.st[sea.kind], span = K.max - K.min || 1, bars = $('#sHist').children, fill = $('#sRange .fill');
+  [['#sY0', st.y0], ['#sY1', st.y1]].forEach(p => { const el = $(p[0]); el.min = K.min; el.max = K.max; el.value = p[1]; el.setAttribute('aria-valuetext', p[1] + ' 年'); });
+  $('#sYears').textContent = sWhole(K, st) ? '' : sSpan(st.y0, st.y1);
+  fill.style.left = 'calc(' + S_IN + 'px + (100% - ' + 2 * S_IN + 'px) * ' + ((st.y0 - K.min) / span).toFixed(4) + ')';
+  fill.style.right = 'calc(' + S_IN + 'px + (100% - ' + 2 * S_IN + 'px) * ' + ((K.max - st.y1) / span).toFixed(4) + ')';
+  for (let i = 0; i < bars.length; i++) bars[i].classList.toggle('on', K.min + i >= st.y0 && K.min + i <= st.y1);
+}
+// 移一個把手（i：0 是最早年份，1 是最晚年份）。兩個把手不能交叉：最多移到另一個的位置
+function sYear(i, y) {
+  const K = sea.cat[sea.kind], st = sea.st[sea.kind], a = st.y0, b = st.y1;
+  y = Math.max(K.min, Math.min(K.max, Math.round(num(y)) || K.min));
+  if (i) st.y1 = Math.max(y, st.y0); else st.y0 = Math.min(y, st.y1);
+  if (st.y0 !== a || st.y1 !== b) sea.yDirty = true;
+  sYearShow();
+}
+function sYearDone() {
+  clearTimeout(sea.yTimer);
+  if (!sea.yDirty) return;
+  sea.yDirty = false;
+  sChanged();
+}
+// 一列篩選鈕：最大的十個，前面是選了但不在這十個裡的；有選的時候最前面多一顆「清除」。完整的清單在這一列最右邊那顆圓的搜尋鈕裡（它不跟著捲，不在這裡畫）
+function sChipRow(row, which, chosen, top, count, label) {
+  const el = $('.schips', row), ten = top.slice(0, 10), x = el.scrollLeft;
+  row.hidden = !top.length;
+  el.innerHTML = (chosen.length ? '<button class="schip clr" type="button" data-act="s-clear" data-which="' + which + '" aria-label="清除選的' + row.getAttribute('aria-label') + '"><span class="b">清除</span></button>' : '') +
+    chosen.filter(v => ten.indexOf(v) < 0).concat(ten).map(v => '<button class="schip" type="button" data-act="s-chip" data-which="' + which + '" data-key="' + esc(v) + '" aria-pressed="' + (chosen.indexOf(v) >= 0) + '">' +
+      '<span class="b">' + esc(label(v)) + '<span class="n">' + sShort(count(v)) + '</span></span></button>').join('');
+  el.scrollLeft = x;      // 重畫之後留在原本捲到的地方
+}
+function sPicked(which) { const st = sea.st[sea.kind]; return which === 'theme' ? st.themes : which === 'cat' ? st.cats : st.colors; }
+function sRow(which) { return $(which === 'theme' ? '#sThemes' : which === 'cat' ? '#sCats' : '#sColors'); }
+const S_VIEW = {      // 換格狀／清單的那一顆：畫的是按下去會換成的樣子
+  list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
+  grid: '<rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/>'
+};
+// 把現在的狀態放回上面那幾排控制項（打字的那一格不動：人可能正在打）
+function sSync() {
+  const ok = sea.ix === 'ok', dead = sea.ix === 'file' || sea.ix === 'none', scope = $('[data-act="s-scope"]'), fil = $('[data-act="s-filters"]');
+  $('#formSearch').hidden = $('#sKinds').hidden = dead;
+  $('#sTools').hidden = !ok;
+  scope.disabled = fil.disabled = !ok;      // 總表還沒讀到的時候，這兩顆按了也沒有東西可以換
+  document.querySelectorAll('input[name="skind"]').forEach(r => { r.checked = r.value === sea.kind; });
+  if (!ok) return;
+  const K = sea.cat[sea.kind], st = sea.st[sea.kind], part = sea.kind === 'part', hist = $('#sHist'), sel = $('#sSort'), d = S_DIR[st.sort] || S_MOST;
+  $('span', scope).textContent = sea.owned ? '收藏' : '目錄';
+  scope.setAttribute('aria-pressed', String(sea.owned));
+  scope.title = sea.owned ? '現在只列收藏裡有的，按一下改回整份目錄' : '現在列的是整份目錄，按一下只列收藏裡有的';
+  // 年份和篩選鈕那一塊收起來的時候，裡面還選著條件的話，圖示上多一個點
+  const dot = !sea.open && (sPicks(st) > 0 || !sWhole(K, st));
+  $('#sFilters').hidden = !sea.open;
+  fil.setAttribute('aria-expanded', String(sea.open));
+  $('.sdot', fil).hidden = !dot;
+  fil.title = dot ? '收起來的篩選裡還選著條件' : '';
+  $('#sYearBox').hidden = K.max <= K.min;
+  $('#sYLbl').textContent = part ? '首次出現年份' : '年份';
+  let most = 1, bars = '';
+  for (let y = K.min; y <= K.max; y++) most = Math.max(most, K.yn[y] || 0);
+  for (let y = K.min; y <= K.max; y++) bars += K.yn[y] ? '<i style="height:' + Math.round(K.yn[y] / most * 100) + '%"></i>' : '<i class="z"></i>';
+  hist.style.setProperty('--n', Math.max(2, K.max - K.min + 1));
+  hist.innerHTML = bars;
+  sYearShow();
+  $('#sThemes').hidden = part; $('#sCats').hidden = $('#sColors').hidden = !part;
+  if (part) {
+    sChipRow($('#sCats'), 'cat', st.cats, K.tops, v => K.sums.get(v) || 0, v => v);
+    sChipRow($('#sColors'), 'color', st.colors, K.hueTop.map(c => c.id), id => K.hues[id].n, id => K.hues[id].name);
+  } else sChipRow($('#sThemes'), 'theme', st.themes, K.tops, v => K.sums.get(v) || K.nOf.get(v) || 0, v => v);
+  if (sel.dataset.kind !== sea.kind) { sel.innerHTML = S_SORTS[sea.kind].map(s => '<option value="' + s[0] + '">' + s[1] + '</option>').join(''); sel.dataset.kind = sea.kind; }      // 換了類型才換選項：選單開著的時候不去動它
+  sel.value = st.sort;
+  const dir = $('[data-act="s-dir"]'), big = d[0] !== st.flip, see = $('[data-act="s-view"]'), to = sea.grid ? 'list' : 'grid';
+  dir.setAttribute('aria-label', d[st.flip ? 2 : 1]);
+  $('svg', dir).style.transform = big ? '' : 'rotate(180deg)';      // 箭頭朝下是大的（新的）在前
+  if (see.dataset.to !== to) {
+    see.dataset.to = to;
+    see.setAttribute('aria-label', sea.grid ? '改用清單顯示' : '改用格狀顯示');
+    see.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + S_VIEW[to] + '</svg>';
+  }
+}
+function drawSearch() {
+  if (!sea.ix) sLoadIndex();
+  sSync();
+  if (sea.ix === 'ok') { const K = sea.cat[sea.kind]; sea.queue = sNeed(K, sea.st[sea.kind]).filter(f => f.state === 0).map(f => [K, f]); sPump(); }      // 排隊的只留現在要的；已經送出去的照樣讀完
+  sShow();
+}
+function renderSearch() { keepFocus(drawSearch); }
+// 篩選或排序變了：從前 500 格畫起
+function sChanged() { sea.st[sea.kind].limit = S_PAGE; sea.pageAt = -1; sea.fresh = true; renderSearch(); }
+// 打的字變了（三類共用）。有變回傳 true
+function sTyped() {
+  clearTimeout(sea.timer);
+  const q = sText($('#sQ').value);
+  if (q === sea.q) return false;
+  sea.q = q; sea.fresh = true;
+  Object.keys(sea.st).forEach(k => { sea.st[k].limit = S_PAGE; });
+  return true;
+}
+$('#sQ').addEventListener('input', () => { clearTimeout(sea.timer); sea.timer = setTimeout(() => { if (sTyped()) sChanged(); }, 200); });      // 打完停一下才篩，不用每個字都重畫
+// 按 Enter 馬上套用。手機上順便收起鍵盤，結果才看得到
+$('#formSearch').addEventListener('submit', e => {
+  e.preventDefault();
+  if (sTyped()) sChanged();
+  if (window.matchMedia && matchMedia('(pointer: coarse)').matches) $('#sQ').blur();
+});
+document.querySelectorAll('input[name="skind"]').forEach(r => r.addEventListener('change', () => {
+  if (!r.checked || sea.kind === r.value) return;
+  sea.kind = r.value; sea.pageAt = -1; sea.fresh = true;
+  guardTaps(); renderSearch();
+}));
+$('#sSort').addEventListener('change', e => {
+  const st = sea.st[sea.kind], v = e.target.value;
+  if (!S_SORTS[sea.kind].some(s => s[0] === v) || v === st.sort) return;
+  st.sort = v; st.flip = false; st.folded = Object.create(null);      // 分組的方式跟著排序換，收起來的記號也就不算了
+  guardTaps(); sChanged();
+});
+// 年份的把手用鍵盤移（方向鍵）：連按的時候停一下才篩
+['#sY0', '#sY1'].forEach((s, i) => $(s).addEventListener('input', e => { sYear(i, e.target.value); clearTimeout(sea.yTimer); sea.yTimer = setTimeout(sYearDone, 200); }));
+// 用手指或滑鼠拖：按下去的地方離哪個把手近就移哪一個；兩個疊在一起時看往哪邊拖再決定，才不會卡在一起分不開。
+// 放開才算數：手指只是經過這裡要捲頁面的（瀏覽器會取消這次拖曳），年份回到原本的樣子
+(function () {
+  const box = $('#sRange');
+  let on = -1, at = 0, was = null;      // on：在移哪一個把手（-1 沒有在拖、2 還沒決定）
+  const yearAt = e => { const K = sea.cat[sea.kind], r = box.getBoundingClientRect(); return Math.round(K.min + Math.max(0, Math.min(1, (e.clientX - r.left - S_IN) / Math.max(1, r.width - 2 * S_IN))) * (K.max - K.min)); };
+  const move = e => {
+    const y = yearAt(e);
+    if (on === 2) { if (y === at) return; on = y < at ? 0 : 1; }
+    $(on ? '#sY1' : '#sY0').focus({ preventScroll: true });
+    sYear(on, y);
+  };
+  box.addEventListener('pointerdown', e => {
+    if (sea.ix !== 'ok' || on >= 0 || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const st = sea.st[sea.kind], y = at = yearAt(e);
+    e.preventDefault();
+    try { box.setPointerCapture(e.pointerId); } catch (err) {}
+    was = [st.y0, st.y1];
+    on = st.y0 === st.y1 ? (y < st.y0 ? 0 : y > st.y1 ? 1 : 2) : Math.abs(y - st.y0) <= Math.abs(y - st.y1) ? 0 : 1;
+  });
+  box.addEventListener('pointermove', e => { if (on >= 0) move(e); });
+  box.addEventListener('pointerup', e => { if (on < 0) return; move(e); on = -1; sYearDone(); });
+  box.addEventListener('pointercancel', () => {
+    if (on < 0) return;
+    const st = sea.st[sea.kind];
+    on = -1; st.y0 = was[0]; st.y1 = was[1]; sea.yDirty = false;
+    sYearShow();
+  });
+})();
+
+/* 一列篩選鈕最右邊那顆搜尋鈕開的視窗：主題（零件是分類、顏色）的完整清單 */
+function openPick(which) {
+  const K = sea.cat[sea.kind], chosen = sPicked(which), N = n => n.toLocaleString('zh-TW');
+  const row = (cls, v, t, label, n) => '<label class="pick' + cls + '" data-t="' + esc(sFold(t)) + '"><input type="checkbox" value="' + esc(v) + '"' + (chosen.indexOf(v) >= 0 ? ' checked' : '') + '>' +
+    label + '<span class="n">' + N(n) + '</span></label>';
+  const nm = t => '<span class="nm">' + esc(t) + '</span>';
+  let h = '';
+  if (which === 'color') K.hueTop.slice().sort((a, b) => a.name.localeCompare(b.name)).forEach(c => { h += row(' hue', c.id, c.name, sDot(c) + nm(c.name), c.n); });
+  else if (which === 'cat') K.names.forEach(t => { h += row('', t, t, nm(t), K.nOf.get(t)); });
+  else K.tops.slice().sort((a, b) => { const x = sFold(a), y = sFold(b); return x < y ? -1 : x > y ? 1 : 0; }).forEach(top => {
+    h += row('', top, top, nm(top), K.sums.get(top));
+    K.names.forEach(t => { if (t.indexOf(top + ' / ') === 0) h += row(' sub', t, t, nm(t.slice(top.length + 3)), K.nOf.get(t)); });
+  });
+  sea.pick = { which, dirty: false };
+  $('#pickTitle').textContent = which === 'theme' ? '主題' : which === 'cat' ? '零件分類' : '顏色';
+  $('#pickQ').value = '';
+  $('#pickList').innerHTML = h + '<p class="help" hidden>清單裡沒有符合的。</p>';
+  if (openDialog($('#dlgPick'))) $('#pickList').scrollTop = 0;
+}
+$('#pickQ').addEventListener('input', () => {
+  const t = sText($('#pickQ').value);
+  let top = null, any = false;
+  $('#pickList').querySelectorAll('.pick').forEach(el => {
+    const hit = !t || el.dataset.t.indexOf(t) >= 0;
+    el.hidden = !hit;
+    if (!el.classList.contains('sub')) top = el; else if (hit && top) top.hidden = false;      // 底下有符合的，上一層也留著：才看得出是哪個主題底下的
+    any = any || hit;
+  });
+  $('#pickList .help').hidden = any;
+});
+// 勾了馬上記下來；清單在視窗後面，等視窗關掉再重畫一次就好
+$('#pickList').addEventListener('change', e => {
+  const el = e.target, p = sea.pick;
+  if (!p || !el || el.type !== 'checkbox') return;
+  const list = sPicked(p.which), v = p.which === 'color' ? Number(el.value) : el.value, i = list.indexOf(v);
+  if (el.checked && i < 0) list.push(v); else if (!el.checked && i >= 0) list.splice(i, 1);
+  p.dirty = true;
+});
+$('#dlgPick').addEventListener('close', () => {
+  const p = sea.pick;
+  sea.pick = null; $('#pickList').innerHTML = '';
+  if (!p || view !== 'search') return;
+  const row = sRow(p.which);
+  if (!p.dirty) { focusIfLost($('[data-act="s-more"]', row)); return; }
+  // 選的有變：那一列捲回最前面（剛選的在十個以外的會排在最前面），焦點也放在第一顆上，看得到選了什麼
+  sChanged();
+  $('.schips', row).scrollLeft = 0;
+  $('[data-act="s-chip"]', row).focus({ preventScroll: true });
+});
+
+/* 一個零件的視窗：圖片、編號、分類、年份、有哪些顏色 */
+function partShot(p) { const r = p.row; return thumbUrl(partImg(r.ci[p.i], r.id, r.col[p.i])); }
+function openPart(id) {
+  const K = sea.ix === 'ok' ? sea.cat.part : null, r = K ? K.rows.find(x => x.id === id) : null;
+  if (!r) return;
+  const p = sea.part = { row: r, i: sHueAt(r, sea.st.part) }, n = sOwned(K).get(r.key) || 0, yrs = sSpan(r.year, r.y1);
+  $('#partTitle').textContent = r.name;
+  $('#partBody').innerHTML = thumbHtml(partShot(p), 'pic big') +
+    '<dl class="dkv">' + idRow(r.id) + (r.cat ? '<dt>分類</dt><dd>' + esc(r.cat) + '</dd>' : '') + (yrs ? '<dt>年份</dt><dd>' + yrs + '</dd>' : '') +
+    '<dt>套組</dt><dd>' + r.ns.toLocaleString('zh-TW') + ' 個</dd></dl><p class="dlg-msg" id="partMsg" role="status"></p>' +
+    (r.col.length ? '<h3 id="partHues">顏色（' + r.col.length + ' 色）</h3><div class="tabs hues" role="group" aria-labelledby="partHues">' + r.col.map((c, k) =>
+      '<button class="tab" type="button" data-act="part-color" data-i="' + k + '" aria-pressed="' + (k === p.i) + '">' + sDot(K.hues[c]) + esc(K.hues[c].name) + '</button>').join('') + '</div>' : '') +
+    '<div class="row"><button class="btn primary" type="button" data-act="part-add">' + (n ? '再加 1 個（已有 ' + n + '）' : '加入收藏') + '</button>' +
+    '<a class="btn" href="https://rebrickable.com/parts/' + encodeURIComponent(r.id) + '/" target="_blank" rel="noopener noreferrer">到 Rebrickable 看 ↗</a>' +
+    '<a class="btn" href="https://www.bricklink.com/v2/search.page?q=' + encodeURIComponent(r.id) + '" target="_blank" rel="noopener noreferrer">到 BrickLink 搜尋 ↗</a></div>' +
+    '<p class="help">零件編號是 Rebrickable 的。有印刷圖案的零件在 BrickLink 多半是另一個編號，用這個編號不一定搜得到。</p>';
+  if (!openDialog($('#dlgPart'))) return;
+  $('#dlgPart').scrollTop = 0;
+  const on = $('#partBody [aria-pressed="true"]');
+  if (on) on.parentElement.scrollTop = on.offsetTop - 60;      // 一開始選的顏色排在很後面的時候，把它捲進那一塊裡看得到的地方
+}
+// 視窗關掉時清單可能重畫過（加入收藏之後格子上多了數量）：焦點回到那一格
+$('#dlgPart').addEventListener('close', () => {
+  const p = sea.part;
+  sea.part = null; $('#partBody').innerHTML = '';
+  if (p && view === 'search') focusIfLost(searchCell(p.row.id));
+});
+
 /* ===================== 分頁與事件 ===================== */
 function syncModeChips() { document.querySelectorAll('input[name="mode"]').forEach(r => { r.checked = r.value === settings.mode; }); }
 function refresh() {
   keepFocus(() => {
     if (view === 'scan') drawResults();
+    else if (view === 'search') drawSearch();
     else if (view === 'collection') renderCollection();
     else if (view === 'stats') renderStats();
     else if (view === 'history') renderHistory();
@@ -2476,24 +3363,48 @@ function savedRow() { let st = null; try { st = history.state; } catch (e) {} re
 function savedScroll() { let st = null; try { st = history.state; } catch (e) {} return st && typeof st.y === 'number' && st.y > 0 && st.y < 1e7 ? st.y : 0; }
 document.addEventListener('click', e => {
   const a = e.target && e.target.closest ? e.target.closest('a[href^="#"]') : null;
-  if (a && !e.defaultPrevented) { saveScroll(); resumeY = a.dataset.resume && parked ? parked.leftY || 0 : 0; }      // 「回到剛才的掃描結果」回到離開時捲到的地方；其他站內連結照舊從最上面開始
+  if (!a || e.defaultPrevented) return;
+  // 搜尋頁的一格：記下是哪一格，回來時焦點放回它上面，那一款的卡片最後給「回到搜尋」。另開分頁的（按著 Ctrl 等）這一頁沒有要走，不算
+  const cell = view === 'search' && a.classList.contains('cell') && !(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey);
+  saveScroll(cell ? a.dataset.id : '');
+  rowNext = cell ? 'search' : '';
+  resumeY = a.dataset.resume && parked ? parked.leftY || 0 : 0;      // 「回到剛才的掃描結果」回到離開時捲到的地方；其他站內連結照舊從最上面開始
 }, true);
 let resumeY = 0;
+// 分頁列中間那顆掃描鈕：掃描頁上什麼都沒有（沒有照片、沒有結果、相機沒開）的時候，按了順便開相機，和按「開啟相機」一樣。
+// 從別頁按的，先記在 camNext，等 route() 把掃描頁換上來再開；照網址、返回鍵或別的連結到 #scan 的不會自己開相機
+let camNext = false;
+function scanEmpty() { return !current && !cam.stream && !cam.starting && !stage.classList.contains('busy'); }
+// #search=<字>：打開搜尋頁，把字放進那一格（從編號查詢「查不到」的卡片過來的）
+function searchHash() {
+  const m = /^#search=(.*)$/.exec(location.hash);
+  if (!m) return null;
+  try { return decodeURIComponent(m[1]); } catch (e) { return m[1]; }
+}
 function route() {
-  const fq = findHash(), v = fq != null ? 'scan' : (location.hash || '#scan').slice(1), y = savedScroll() || (fq == null && v === 'scan' ? resumeY : 0), row = savedRow();
+  // 沒有 # 或不認得的，都是搜尋頁
+  const fq = findHash(), sq = fq == null ? searchHash() : null, v = fq != null ? 'scan' : sq != null ? 'search' : location.hash.slice(1), row = savedRow();
+  const next = own(VIEWS, v) ? v : 'search', viaRow = rowNext, shoot = camNext;
+  camNext = false;
+  if (view === 'search' && next !== 'search') sea.leftY = Math.round(window.scrollY);      // 離開搜尋頁時捲到哪裡：從下面的分頁列回來時，清單和位置都跟離開時一樣
+  const y = savedScroll() || (fq == null && v === 'scan' ? resumeY : next === 'search' && view !== 'search' && sq == null ? sea.leftY : 0);
   resumeY = 0;
-  const next = own(VIEWS, v) ? v : 'scan', viaRow = rowNext;
-  rowNext = false;
+  rowNext = '';
   if (next !== 'scan' || fq != null) {         // 離開掃描頁、或改成查編號，一定關相機，包含還在開啟途中的
     stopCamera(); cam.resume = false;
     if (stage.dataset.state === 'live') setStage('idle');
   }
   view = next;
-  if ($('#dlgTw').open) $('#dlgTw').close();   // 按返回鍵換了一筆：開著的開價清單是上一筆的
+  ['#dlgTw', '#dlgPart', '#dlgPick'].forEach(s => { if ($(s).open) $(s).close(); });   // 按返回鍵換了一筆：開著的開價清單是上一筆的；搜尋頁開著的視窗也一樣
   if (view === 'scan') {
     if (fq != null || (current && current.typed)) guardTaps();      // 整個畫面會換掉：手指連點的第二下不算
     if (fq != null) enterFind(fq); else leaveFind();
-    if (fq != null && viaRow && current && current.typed) current.viaRow = true;
+    if (fq != null && viaRow && current && current.typed) current.viaRow = viaRow;
+  }
+  if (sq != null) {
+    guardTaps();
+    $('#sQ').value = line(sq, 60); sTyped();
+    try { history.replaceState(history.state, '', '#search'); } catch (e) {}      // 字已經放進那一格了：網址換回 #search，重新整理或按返回回來時不會又被改回這個字
   }
   Object.keys(VIEWS).forEach(k => {
     $('#view-' + k).hidden = k !== view;
@@ -2505,14 +3416,20 @@ function route() {
   window.scrollTo(0, y);
   if (view === 'scan' && current && current.unseen) { current.unseen = false; if (!y && !cropping && !current.typed) showResult(); }
   if (y && view === 'scan' && current && current.typed && current.status === 'loading') current.backY = y;      // 還在查：畫出來之後再捲
-  focusIfLost(view === 'scan' && current ? '#resHead' : view === 'collection' && row ? cardButton(row) : null);
+  focusIfLost(view === 'scan' && current ? '#resHead' : view === 'collection' && row ? cardButton(row) : view === 'search' && row ? searchCell(row) : null);
   if (view === 'scan' && current && current.fromHistory && current.items.length) announce('已開啟紀錄：' + current.items[0].name);
+  if (shoot && view === 'scan' && fq == null && scanEmpty()) startCamera();
 }
 window.addEventListener('hashchange', route);
 
 const actions = {
   'settings': openSettings,
   'cam-start': startCamera,
+  // 掃描頁上有結果或查到的編號時（不管現在是不是正看著那一頁），只是把那一頁換上來（連結自己會換網址）；另開分頁的（按著 Ctrl 等）不算
+  'scan-tab': (el, e) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || !scanEmpty()) return;
+    if (location.hash !== '#scan') camNext = true; else if (view === 'scan') startCamera();
+  },
   'cam-flip': () => { cam.facing = cam.facing === 'environment' ? 'user' : 'environment'; startCamera(); },
   // 關掉相機回到一開始的畫面：編號查詢那一列會回來。畫面整個換掉，連點的第二下不算
   // 這顆按鈕的位置正好是編號那一格回來的地方（那一格平常不擋點擊）：連點的第二下不能點進去把鍵盤叫出來，所以先讓它暫時不收點擊
@@ -2553,14 +3470,15 @@ const actions = {
     }
     if ($('#dlgItem').open) $('#dlgItem').close();
     saveScroll(rowKey);
-    rowNext = view === 'collection';
+    rowNext = view === 'collection' ? 'collection' : '';
     location.hash = '#find=' + encodeURIComponent(to.toLowerCase());
   },
-  'row-back': () => { guardTaps(); history.back(); },      // 上一頁就是收藏：回到那一筆（捲到原處、焦點在那一筆的按鈕上）
+  'row-back': () => { guardTaps(); history.back(); },      // 上一頁就是收藏或搜尋：回到那一筆（捲到原處、焦點在那一筆上）
   'find-retry': () => { if (current && current.typed) { guardTaps(); startFind(current.query); renderScan(); focusIfLost('#resHead'); } },
   'copy': async el => {
-    const v = el.dataset.v || '';
-    try { await navigator.clipboard.writeText(v); toast('已複製 ' + v); } catch (e) { toast('這個瀏覽器不讓網頁複製文字，請長按編號自己複製。'); }
+    const v = el.dataset.v || '', d = el.closest('dialog'), box = d ? $('.dlg-msg', d) : null;      // 開著的視窗會蓋住畫面下方的提示：在視窗裡按的，結果寫在視窗裡
+    const say = m => { if (box) box.textContent = m; else toast(m); };
+    try { await navigator.clipboard.writeText(v); say('已複製 ' + v); } catch (e) { say('這個瀏覽器不讓網頁複製文字，請長按編號自己複製。'); }
   },
   'sets-more': () => { if (!current) return; current.setsOpen = true; guardTaps(); redrawDetail('.slist li:nth-child(' + (SETS_SHOWN + 1) + ') a'); },
   'part-have': el => {
@@ -2616,14 +3534,79 @@ const actions = {
     ['collection', 'history', 'settings', 'build'].forEach(k => store.del(k));
     location.hash = '#scan'; location.reload();
   },
+  // 搜尋頁。會把清單整個換掉的都先擋一下連點：第二下不能落在剛換上來的格子上
+  's-chip': el => {
+    if (sea.ix !== 'ok') return;
+    const which = el.dataset.which, list = sPicked(which), v = which === 'color' ? Number(el.dataset.key) : el.dataset.key, i = list.indexOf(v);
+    if (i >= 0) list.splice(i, 1); else list.push(v);
+    guardTaps(); sChanged();
+    focusIfLost('[data-act="s-more"][data-which="' + which + '"]');      // 取消的那一顆不在最大的十個裡：它會從這一列消失
+  },
+  's-more': el => { if (sea.ix === 'ok' && (el.dataset.which === 'theme') === (sea.kind !== 'part')) openPick(el.dataset.which); },
+  'pick-none': () => {
+    const p = sea.pick; if (!p) return;
+    sPicked(p.which).length = 0; p.dirty = true;
+    $('#pickList').querySelectorAll('input').forEach(b => { b.checked = false; });
+  },
+  's-dir': () => { if (sea.ix !== 'ok') return; const st = sea.st[sea.kind]; st.flip = !st.flip; guardTaps(); sChanged(); },
+  's-view': () => { if (sea.ix !== 'ok') return; sea.grid = !sea.grid; guardTaps(); renderSearch(); },
+  // 目錄 ⇄ 收藏：只列收藏裡有的。三類共用，所以每一類都從前 500 格畫起
+  's-scope': () => {
+    if (sea.ix !== 'ok') return;
+    sea.owned = !sea.owned;
+    Object.keys(sea.st).forEach(k => { sea.st[k].limit = S_PAGE; });
+    guardTaps(); sChanged();
+  },
+  // 把年份和篩選鈕那一塊收起來或攤開：選的條件不動。下面的清單會跟著移，連點的第二下不算
+  's-filters': () => { if (sea.ix !== 'ok') return; sea.open = !sea.open; guardTaps(); renderSearch(); },
+  // 一列篩選鈕最前面的「清除」只清那一列選的。「找不到」底下的「清除篩選」把打的字、年份、篩選鈕、只列收藏裡有的都回到一開始；排序和格狀／清單是看的方式，不動
+  's-clear': el => {
+    if (sea.ix !== 'ok') return;
+    const K = sea.cat[sea.kind], st = sea.st[sea.kind], which = el.dataset.which;
+    if (which) sPicked(which).length = 0;
+    else {
+      clearTimeout(sea.timer); $('#sQ').value = ''; sTyped();
+      st.y0 = K.min; st.y1 = K.max; st.themes = []; st.cats = []; st.colors = []; sea.owned = false;
+    }
+    guardTaps(); sChanged();
+    if (which) focusIfLost($('.schip', sRow(which))); else focusIfLost('#sResults .cell', '#sSort');
+  },
+  's-group': el => { if (sea.ix !== 'ok') return; const f = sea.st[sea.kind].folded, k = el.dataset.key || ''; f[k] = !f[k]; guardTaps(); renderSearch(); },
+  // 顯示更多：新的格子接在後面，焦點移到新的第一格（不經過 keepFocus：它會把焦點放回最下面那顆新的「顯示更多」）
+  's-page': () => {
+    if (sea.ix !== 'ok') return;
+    sea.st[sea.kind].limit += S_PAGE; sea.pageAt = sea.shown;
+    guardTaps(); drawSearch();
+  },
+  's-retry': () => {
+    if (sea.ix === 'lost') sea.ix = '';
+    else if (sea.ix === 'ok') Object.keys(sea.cat).forEach(k => sea.cat[k].files.forEach(f => { if (f.state === 3) f.state = 0; }));
+    guardTaps(); renderSearch();
+    focusIfLost('#sResults .cell');
+  },
+  's-part': el => openPart(el.dataset.id),
+  'part-color': el => {
+    const p = sea.part, i = Number(el.dataset.i), pic = $('#partBody .pic');
+    if (!p || !pic || !(i >= 0 && i < p.row.col.length)) return;
+    p.i = i;
+    pic.outerHTML = thumbHtml(partShot(p), 'pic big');
+    $('#partBody').querySelectorAll('[data-act="part-color"]').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.i) === i)));
+  },
+  // 加入收藏：圖片用視窗裡現在看到的那一張（選了哪個顏色就是哪個顏色）。先關視窗，「已加入收藏」和「復原」才看得到
+  'part-add': () => {
+    const p = sea.part; if (!p) return;
+    const pic = $('#partBody .pic img'), it = { type: 'part', id: p.row.id, name: p.row.name, category: p.row.cat, img: pic ? pic.src : '' };
+    $('#dlgPart').close();
+    addToCollection(it);
+  },
   'close-dlg': el => { const d = el.closest('dialog'); if (d) d.close(); }
 };
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]'); if (!el || el.disabled) return;
-  if (own(actions, el.dataset.act)) actions[el.dataset.act](el);
+  if (own(actions, el.dataset.act)) actions[el.dataset.act](el, e);
 });
 // 只有不含輸入內容的視窗，點外面才會關閉
-['#dlgExport', '#dlgAsk'].forEach(s => $(s).addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close(); }));
+['#dlgExport', '#dlgAsk', '#dlgPart'].forEach(s => $(s).addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close(); }));
 // 視窗關掉的瞬間，底下的按鈕會露出來，同樣先擋一下
 document.querySelectorAll('dialog').forEach(d => d.addEventListener('close', () => guardTaps()));
 // 從結果卡片打開的編輯視窗關掉後（移除了那一筆，或卡片中途被重畫過），原本的按鈕可能不在了
