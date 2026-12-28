@@ -812,7 +812,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       <p>完整資料裡的零件和人偶圖片，以及用編號查到的那一款的圖片直接向 Rebrickable 的圖片主機讀取（不帶來源網址）；它看得到你的 IP 位址，以及畫面上是哪一款。Rebrickable 還沒有圖的人偶，改向上一段說的 Google 雲端儲存讀取辨識服務的圖。</p>
       <p>「搜尋」頁的清單同樣是這個網站自己的檔案，打的字和選的條件不會傳到別的網站；格子裡的小圖和上面那些圖片是同一種讀法，那兩台圖片主機看得到你的 IP 位址，以及畫面上列的是哪些款式。</p>
       <p>台灣賣場的開價來自 <a href="https://biggo.com.tw/" target="_blank" rel="noopener noreferrer">BigGo 比價</a>：辨識出人偶或套組、用編號查到一款，或打開一筆掃描紀錄後，網頁會把編號（不含照片）傳給它查。在「搜尋」頁點開一款人偶或套組也會。那是賣家現在的開價，不是成交價，資料也不多；按「看開價」時，商品縮圖直接向 BigGo 和賣場（蝦皮、Yahoo 拍賣、iOPEN Mall、樂天市場）的圖片主機讀取，它們看得到你的 IP 位址。BigGo 沒有正式開放這個查詢，哪天讀不到時只會剩下連結。不想查可以在上面關掉。</p>
-      <p>成交價的資料在 BrickLink，沒有開放給這類網頁取用，所以只附連結；另外附蝦皮、露天、Yahoo 拍賣的搜尋連結。</p>
+      <p>成交價的資料在 BrickLink，沒有開放給這類網頁取用，所以只附連結；另外附蝦皮、露天、Yahoo 拍賣的搜尋連結，人偶還有 BrickEconomy（它自己推估的全新品價格）。</p>
       <p>這是玩家自製的工具，與 LEGO 集團無關，也未獲其贊助或認可。LEGO® 是 LEGO 集團的商標。</p>
     </div>
   </form>
@@ -1038,7 +1038,7 @@ function catalogUrl(it) {
 }
 function priceUrl(it) { const u = catalogUrl(it); return u ? u.split('#')[0] + '#T=P' : ''; }
 /* 查行情的連結：成交價的資料在 BrickLink，這個網頁拿不到數字，只能給連結。
-   人偶和套組另外附上台灣賣場的搜尋（賣家多半會把編號寫在標題裡）；零件的價格跟顏色有關，用編號搜不出範圍，就不附了 */
+   人偶和套組另外附上台灣賣場的搜尋（賣家多半會把編號寫在標題裡）；零件的價格跟顏色有關，用編號搜不出範圍，就不附了。人偶另外附 BrickEconomy 的估值 */
 /* 台灣賣場的開價：辨識出人偶或套組後，用編號向 BigGo 比價的搜尋查一次（舊式編號再查一次）。
    - 回來的是賣家「現在的開價」，不是成交價，也不含運費；資料很薄，所以只列範圍和每一筆，不算「行情價」。
    - BigGo 沒有公開這個服務的說明文件，隨時可能改掉：讀不到就只給連結，不重試。
@@ -1242,12 +1242,14 @@ function openTw() {
 const SHOPS = [['BigGo 比價', 'https://biggo.com.tw/s/', '/'], ['蝦皮', 'https://shopee.tw/search?keyword='], ['露天', 'https://www.ruten.com.tw/find/?q='], ['Yahoo 拍賣', 'https://tw.bid.yahoo.com/search/auction/product?p=']];
 // 人偶編號從 3 位數改成 4 位數之後（sw585 → sw0585），賣場上兩種寫法都有人用，搜到的商品完全不同
 function oldNo(no) { const m = /^([a-z]{2,5})0(\d{3})([a-z]?)$/i.exec(no); return m ? m[1] + m[2] + m[3] : ''; }
-// 台灣賣場排前面（BigGo 一次比好幾家），BrickLink 的全球成交價放最後
+// 台灣賣場排前面（BigGo 一次比好幾家），接著是 BrickLink 的全球成交價。人偶最後再附 BrickEconomy 的估值：用它網站的搜尋頁，
+// 因為那一款的網址要帶它自己取的英文名稱；只有 Rebrickable 編號（fig-…）的它查不到，就不附
+const BE_SITE = 'https://www.brickeconomy.com/search?query=', NO_OK = /^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/;
 function marketLinks(it) {
   const out = [], pu = priceUrl(it);
   if (it.type === 'fig' || it.type === 'set') {
     const no = it.type === 'set' ? it.id.replace(/-\d{1,2}$/, '') : it.id;
-    if (/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/.test(no)) {
+    if (NO_OK.test(no)) {
       const kw = encodeURIComponent('LEGO ' + no), alt = it.type === 'fig' ? oldNo(no) : '';
       SHOPS.forEach((sh, i) => {
         out.push({ label: sh[0], url: sh[1] + kw + (sh[2] || ''), tw: true });
@@ -1256,13 +1258,14 @@ function marketLinks(it) {
     }
   }
   if (pu) out.push({ label: 'BrickLink 成交價', url: pu, bl: true });
+  if (it.type === 'fig' && NO_OK.test(it.id) && !/^fig-\d/i.test(it.id)) out.push({ label: 'BrickEconomy 估值', url: BE_SITE + encodeURIComponent(it.id), be: true });
   return out;
 }
-const MARKET_TIP = { tw: 'BigGo 一次比蝦皮、露天、Yahoo 等台灣賣場現在的開價（不是成交價）', bl: 'BrickLink 是全球近 6 個月的成交價，分全新和二手' };
+const MARKET_TIP = { tw: 'BigGo 一次比蝦皮、露天、Yahoo 等台灣賣場現在的開價（不是成交價）', bl: 'BrickLink 是全球近 6 個月的成交價，分全新和二手', be: 'BrickEconomy 是它自己推估的全新品價格，不是成交價' };
 function marketNote(list, owned) {
   const bl = list.some(x => x.bl), tw = list.some(x => x.tw), alt = (list.find(x => x.alt) || {}).alt;
-  return [tw ? MARKET_TIP.tw : '', alt ? '有些賣家把編號寫成 ' + esc(alt) + '，兩種都查才齊' : '', bl ? MARKET_TIP.bl : ''].filter(Boolean).join('；') + '。' +
-    (owned ? '查到之後按上面的「填單價、新舊與備註」記下來' + (bl ? '；BrickLink 的幣別可能不一樣，要自己換算' : '') + '。' : '');
+  return [tw ? MARKET_TIP.tw : '', alt ? '有些賣家把編號寫成 ' + esc(alt) + '，兩種都查才齊' : '', bl ? MARKET_TIP.bl : '', list.some(x => x.be) ? MARKET_TIP.be : ''].filter(Boolean).join('；') + '。' +
+    (owned ? '查到之後按上面的「填單價、新舊與備註」記下來' + (bl ? '；BrickLink ' + (list.some(x => x.be) ? '和 BrickEconomy ' : '') + '的幣別可能不一樣，要自己換算' : '') + '。' : '');
 }
 function marketBtns(list) {
   return list.map(x => '<a class="btn small" href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer">' + esc(x.label) + ' ↗</a>').join('');
