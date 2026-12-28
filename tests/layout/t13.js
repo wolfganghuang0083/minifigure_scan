@@ -1,0 +1,125 @@
+// filter chips, the 清除 chip and the window behind the round search button
+const { BASE, open, shot, ok, settled, finish } = require('./h.js');
+const ref = require('./ref.js');
+(async () => {
+  const { browser, page, ctl } = await open();
+  await page.goto(BASE + '#search'); await settled(page); await page.waitForSelector('#sResults .cell');
+  const F = ref.load('fig'), P = ref.load('part'), N = n => n.toLocaleString('zh-TW');
+  const chips = sel => page.evaluate(sel => Array.from(document.querySelectorAll(sel + ' [data-act="s-chip"]')).map(b => b.textContent.replace(/\s+/g, ' ').trim() + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')), sel);
+  const sum = () => page.evaluate(() => __sum());
+  const row = sel => page.evaluate(sel => { const r = document.querySelector(sel), sc = r.querySelector('.schips'), more = r.querySelector('[data-act="s-more"]'), first = sc.firstElementChild;
+    return { clr: !!first && first.dataset.act === 's-clear' ? first.textContent.trim() + '/' + first.getAttribute('aria-label') + '/' + first.dataset.which : '', clrN: r.querySelectorAll('[data-act="s-clear"]').length,
+      more: more.getAttribute('aria-label') + '/' + more.dataset.which + '/' + (more.parentElement === r) + '/' + more.textContent.trim(), moreFixed: !sc.contains(more) && more.getBoundingClientRect().right <= innerWidth && more.getBoundingClientRect().left >= sc.getBoundingClientRect().right - 1,
+      scrolls: sc.scrollWidth > sc.clientWidth && getComputedStyle(sc).overflowX === 'auto', x: sc.scrollLeft }; }, sel);
+  const tap = async sel => { await page.waitForTimeout(400); await page.click(sel); await settled(page); };
+  let c = await chips('#sThemes');
+  ok('fig: ten biggest top-level themes with short counts', c.join('|') === 'City1.9k|Star Wars1.4k|Ninjago1k|Collectible Minifigures884|Friends862|Super Heroes Marvel747|Town685|Harry Potter580|Seasonal553|Disney494', c.join('|'));
+  let r = await row('#sThemes');
+  ok('fig: the round search button sits fixed at the right end of the row (outside the part that scrolls), named 搜尋主題, no text', r.more === '搜尋主題/theme/true/' && r.moreFixed && r.scrolls, JSON.stringify(r));
+  ok('fig: no 清除 chip while nothing is chosen', r.clr === '' && r.clrN === 0, JSON.stringify(r));
+  ok('fig: only the theme row shows', await page.evaluate(() => !document.querySelector('#sThemes').hidden && document.querySelector('#sCats').hidden && document.querySelector('#sColors').hidden));
+  await tap('#sThemes [data-key="Star Wars"]');
+  const sw = F.filter(r => r.top === 'Star Wars').length;
+  ok('one chip: rows of that theme and everything under it', (await sum()).endsWith('共 ' + N(sw) + ' 款') && (await chips('#sThemes'))[1] === 'Star Wars1.4k*', await sum() + ' want ' + sw);
+  r = await row('#sThemes');
+  ok('one chip on: the row starts with a 清除 chip', r.clr === '清除/清除選的主題/theme' && r.clrN === 1, JSON.stringify(r));
+  ok('chip press is announced as a count', await page.textContent('#sr') === '找到 ' + N(sw) + ' 款人偶', await page.textContent('#sr'));
+  await tap('#sThemes [data-key="Ninjago"]');
+  const two = F.filter(r => r.top === 'Star Wars' || r.top === 'Ninjago').length;
+  ok('two chips: either theme', (await sum()).endsWith('共 ' + N(two) + ' 款'), await sum() + ' want ' + two);
+  // double tap toggles once
+  await page.waitForTimeout(400);
+  const box = await page.locator('#sThemes [data-key="City"]').boundingBox();
+  await page.touchscreen.tap(box.x + 20, box.y + 20); await page.touchscreen.tap(box.x + 20, box.y + 20);
+  await settled(page);
+  const three = F.filter(r => r.top === 'Star Wars' || r.top === 'Ninjago' || r.top === 'City').length;
+  ok('double tap on a chip toggles it once', (await sum()).endsWith('共 ' + N(three) + ' 款') && (await chips('#sThemes'))[0] === 'City1.9k*', await sum());
+  // 更多…
+  await tap('#sThemes [data-act="s-more"]');
+  await page.waitForSelector('#dlgPick[open]');
+  let d = await page.evaluate(() => ({ title: document.querySelector('#pickTitle').textContent, n: document.querySelectorAll('#pickList .pick').length, subs: document.querySelectorAll('#pickList .pick.sub').length, checked: Array.from(document.querySelectorAll('#pickList input:checked')).map(i => i.value), first: document.querySelector('#pickList .pick').innerText.replace(/\s+/g, ' ') }));
+  const tops = new Set(ref.ix.fig.themes.map(t => t[0].split(' / ')[0]));
+  const allNames = new Set(ref.ix.fig.themes.map(t => t[0])); tops.forEach(t => allNames.add(t));
+  ok('window: every top-level theme and sub-theme', d.title === '主題' && d.n === allNames.size && d.subs === d.n - tops.size, d.n + ' want ' + allNames.size + ' subs ' + d.subs);
+  ok('window: the chosen ones are ticked', d.checked.sort().join() === 'City,Ninjago,Star Wars', d.checked.join());
+  await page.fill('#pickQ', 'advent');
+  d = await page.evaluate(() => Array.from(document.querySelectorAll('#pickList .pick')).filter(e => !e.hidden).map(e => (e.classList.contains('sub') ? '  ' : '') + e.querySelector('.nm').textContent));
+  ok('window: the filter box keeps matching rows and the theme they belong to', d.length > 3 && d.some(t => t === 'Seasonal') && d.some(t => /^  Advent/.test(t)) && !d.some(t => t === 'City' || t === 'Star Wars'), d.join('|'));
+  await page.fill('#pickQ', 'zzzz');
+  ok('window: nothing matches says so', await page.evaluate(() => !document.querySelector('#pickList .help').hidden && Array.from(document.querySelectorAll('#pickList .pick')).every(e => e.hidden)));
+  await page.fill('#pickQ', 'advent / city');
+  await page.waitForTimeout(400);
+  await page.click('#pickList .pick.sub:not([hidden])');
+  await page.fill('#pickQ', '');
+  await page.waitForTimeout(100);
+  await page.click('#pickList .pick:has(input[value="City"])');      // untick City
+  await page.click('#pickList .pick:has(input[value="Ninjago"])');
+  await page.click('#pickList .pick:has(input[value="Star Wars"])');
+  await page.click('#dlgPick .dlg-foot [data-act="close-dlg"]'); await page.waitForTimeout(150); await settled(page);
+  const adv = F.filter(r => r.theme === 'Seasonal / Advent / City' || r.theme.indexOf('Seasonal / Advent / City / ') === 0).length;
+  c = await chips('#sThemes');
+  ok('a chosen sub-theme outside the ten is a chip at the front', c[0] === 'Seasonal / Advent / City' + ref.ix.fig.themes.find(t => t[0] === 'Seasonal / Advent / City')[1] + '*' && c.length === 11, c.join('|'));
+  ok('sub-theme filter: only rows under it', (await sum()).endsWith('共 ' + N(adv) + ' 款') && adv > 0, await sum() + ' want ' + adv);
+  ok('after a changed choice the row is scrolled to its start and focus is on its first chip (not on 清除)', await page.evaluate(() => document.activeElement === document.querySelector('#sThemes [data-act="s-chip"]') && document.querySelector('#sThemes .schips').scrollLeft === 0));
+  await shot(page, 't13-chips');
+  // untoggle the front chip: it disappears, focus is not lost
+  await tap('#sThemes [data-act="s-chip"] >> nth=0');
+  c = await chips('#sThemes');
+  ok('unpressing a chip outside the ten removes it; everything is back, the 清除 chip too is gone', c.length === 10 && /16,868/.test(await sum()) && (await row('#sThemes')).clrN === 0, c.join('|') + ' ' + await sum());
+  ok('focus is on the round search button after the chip is gone', await page.evaluate(() => document.activeElement.dataset.act === 's-more'));
+  // 全部不選
+  await tap('#sThemes [data-key="Friends"]'); await tap('#sThemes [data-act="s-more"]'); await page.waitForSelector('#dlgPick[open]');
+  await page.waitForTimeout(400); await page.click('[data-act="pick-none"]');
+  ok('全部不選 unticks everything', await page.evaluate(() => document.querySelectorAll('#pickList input:checked').length) === 0);
+  await page.keyboard.press('Escape'); await page.waitForTimeout(150); await settled(page);
+  ok('closing with Esc applies it too', /16,868/.test(await sum()) && !(await chips('#sThemes')).some(t => /\*/.test(t)), await sum());
+  // parts: categories and colours
+  await tap('.skind:has(input[value="part"])'); await page.waitForSelector('#sResults .cell');
+  ok('part: category and colour rows show, theme row hidden', await page.evaluate(() => document.querySelector('#sThemes').hidden && !document.querySelector('#sCats').hidden && !document.querySelector('#sColors').hidden));
+  c = await chips('#sCats'); const cc = await chips('#sColors');
+  const topCats = ref.ix.part.cats.slice().sort((a, b) => b[1] - a[1]).slice(0, 10).map(x => x[0]);
+  ok('part: ten biggest categories', c.length === 10 && c.every((t, i) => t.indexOf(topCats[i]) === 0), c.join('|'));
+  r = await row('#sCats'); const r2 = await row('#sColors');
+  ok('part: each row has its own round button (搜尋分類, 搜尋顏色)', r.more === '搜尋分類/cat/true/' && r.moreFixed && r2.more === '搜尋顏色/color/true/' && r2.moreFixed, JSON.stringify([r, r2]));
+  ok('part: ten most used colours, names and counts only (no dot); No Color is 不分顏色', cc.length === 10 && cc.some(t => /^不分顏色/.test(t)) && await page.evaluate(() => document.querySelectorAll('#sColors .dot').length) === 0 && cc.every(t => /^.+\d(\.\d)?k?$/.test(t)) && !cc.some(t => /No Color/.test(t)), cc.join('|'));
+  await tap('#sColors [data-key="15"]');
+  const white = P.filter(r => r.col.indexOf(15) >= 0).length;
+  ok('part: colour chip keeps parts that come in that colour', (await sum()).endsWith('共 ' + N(white) + ' 款'), await sum() + ' want ' + white);
+  await tap('#sCats [data-key="' + topCats[0] + '"]');
+  const wc = P.filter(r => r.col.indexOf(15) >= 0 && r.cat === topCats[0]).length;
+  ok('part: category and colour together', (await sum()).endsWith('共 ' + N(wc) + ' 款'), await sum() + ' want ' + wc);
+  await tap('#sColors [data-act="s-more"]'); await page.waitForSelector('#dlgPick[open]');
+  d = await page.evaluate(() => ({ title: document.querySelector('#pickTitle').textContent, n: document.querySelectorAll('#pickList .pick').length, dots: document.querySelectorAll('#pickList .pick .dot').length, checked: Array.from(document.querySelectorAll('#pickList input:checked')).map(i => i.value) }));
+  ok('part colours window: every colour with a dot', d.title === '顏色' && d.n === ref.ix.part.colors.filter(c => c[3] > 0).length && d.dots === d.n && d.checked.join() === '15', JSON.stringify(d));
+  await page.fill('#pickQ', 'trans-neon green'); await page.waitForTimeout(400);
+  const tng0 = ref.ix.part.colors.find(c => c[1] === 'Trans-Neon Green')[0];
+  await page.click('#pickList .pick:has(input[value="' + tng0 + '"])');
+  await page.click('#dlgPick .dlg-head [data-act="close-dlg"]'); await page.waitForTimeout(150); await settled(page);
+  const tng = ref.ix.part.colors.find(c => c[1] === 'Trans-Neon Green')[0];
+  const wc2 = P.filter(r => (r.col.indexOf(15) >= 0 || r.col.indexOf(tng) >= 0) && r.cat === topCats[0]).length;
+  ok('part: a second colour from the window widens the colour filter; it is a chip at the front', (await sum()).endsWith('共 ' + N(wc2) + ' 款') && /^Trans-Neon Green/.test((await chips('#sColors'))[0]), await sum() + ' want ' + wc2 + ' ' + (await chips('#sColors'))[0]);
+  r = await row('#sCats'); const r3 = await row('#sColors');
+  ok('part: both rows have chosen chips, each starts with its own 清除', r.clr === '清除/清除選的零件分類/cat' && r3.clr === '清除/清除選的顏色/color', JSON.stringify([r.clr, r3.clr]));
+  await tap('#sColors [data-act="s-clear"]');
+  const onlyCat = P.filter(x => x.cat === topCats[0]).length;
+  ok('清除 in the colour row clears the colours only: the category stays', (await sum()).endsWith('共 ' + N(onlyCat) + ' 款') && !(await chips('#sColors')).some(t => /\*/.test(t)) && (await chips('#sCats')).filter(t => /\*/.test(t)).length === 1 && (await row('#sColors')).clrN === 0, await sum() + ' want ' + onlyCat);
+  ok('after 清除 the focus is on the first chip of that row', await page.evaluate(() => document.activeElement === document.querySelector('#sColors .schip')));
+  await page.waitForTimeout(400);
+  const cb = await page.locator('#sCats [data-act="s-clear"]').boundingBox();
+  await page.touchscreen.tap(cb.x + cb.width / 2, cb.y + cb.height / 2); await page.touchscreen.tap(cb.x + cb.width / 2, cb.y + cb.height / 2); await settled(page);
+  ok('double tap on 清除: the row is cleared, the chip that slid under the finger is not pressed', /62,264/.test(await sum()) && !(await chips('#sCats')).some(t => /\*/.test(t)), await sum() + ' ' + (await chips('#sCats')).join('|'));
+  await tap('#sCats [data-key="' + topCats[0] + '"]'); await tap('#sColors [data-key="15"]');
+  await tap('#sCats [data-act="s-more"]'); await page.waitForSelector('#dlgPick[open]');
+  d = await page.evaluate(() => ({ title: document.querySelector('#pickTitle').textContent, n: document.querySelectorAll('#pickList .pick').length }));
+  ok('part categories window: every category', d.title === '零件分類' && d.n === ref.ix.part.cats.length, JSON.stringify(d));
+  await shot(page, 't13-pick-cat');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(150); await settled(page);
+  await shot(page, 't13-part-chips');
+  // figures still have their own (empty) filters
+  await tap('.skind:has(input[value="fig"])');
+  ok('figures kept their own filters', /16,868/.test(await sum()), await sum());
+  ok('no page errors', ctl.errors.length === 0, ctl.errors.join(' | '));
+  ok('no stray requests', ctl.stray.length === 0, ctl.stray.join(' '));
+  finish('t13');
+  await browser.close();
+})();
